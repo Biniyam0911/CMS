@@ -62,7 +62,7 @@ export default function ChapaPaymentReturnPage() {
       alignItems: 'center',
       justifyContent: 'center',
       background: 'linear-gradient(135deg, #091206 0%, #0d1e0d 50%, #06110a 100%)',
-      fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+      fontFamily: "'Urbanist', 'Inter', system-ui, -apple-system, sans-serif",
       color: '#ffffff',
       padding: '20px'
     }}>

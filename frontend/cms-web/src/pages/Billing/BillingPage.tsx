@@ -997,13 +997,10 @@ export default function BillingPage() {
                     <button
                       key={st}
                       onClick={() => setStatusFilter(st)}
-                      className="btn-secondary"
+                      className={statusFilter === st ? 'btn-primary' : 'btn-secondary'}
                       style={{
-                        padding: '3px 8px',
-                        fontSize: '0.72rem',
-                        background: statusFilter === st ? '#0284c7' : undefined,
-                        color: statusFilter === st ? '#ffffff' : undefined,
-                        borderColor: statusFilter === st ? '#0284c7' : undefined
+                        padding: '4px 10px',
+                        fontSize: '0.72rem'
                       }}
                     >
                       {st === 'ALL' ? 'All' : st}
@@ -1263,12 +1260,11 @@ export default function BillingPage() {
                       type="button"
                       onClick={() => handleVerifyTelemedTransfer(selectedInvoice.id)}
                       disabled={isVerifyingTransfer}
+                      className="btn-primary"
                       style={{
                         display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center',
-                        padding: '10px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: 700,
-                        background: 'linear-gradient(135deg, #059669, #0d9488)', border: 'none', color: '#ffffff',
-                        cursor: isVerifyingTransfer ? 'not-allowed' : 'pointer', width: '100%',
-                        boxShadow: '0 2px 8px rgba(5, 150, 105, 0.25)'
+                        padding: '10px 14px', fontSize: '0.82rem', fontWeight: 700,
+                        cursor: isVerifyingTransfer ? 'not-allowed' : 'pointer', width: '100%'
                       }}
                     >
                       {isVerifyingTransfer ? <Loader2 size={15} className="animate-spin" /> : <ShieldCheck size={16} />}
@@ -1324,11 +1320,11 @@ export default function BillingPage() {
                           type="button"
                           onClick={handleGenerateTelebirrQr}
                           disabled={telebirrLoading}
+                          className="btn-primary"
                           style={{
                             display: 'flex', alignItems: 'center', gap: '6px', justifyContent: 'center',
-                            padding: '9px 14px', borderRadius: '6px', fontSize: '0.82rem', fontWeight: 700,
-                            background: 'linear-gradient(135deg, #0071e3, #34c759)',
-                            border: 'none', color: '#ffffff', cursor: telebirrLoading ? 'not-allowed' : 'pointer',
+                            padding: '9px 14px', fontSize: '0.82rem', fontWeight: 700,
+                            cursor: telebirrLoading ? 'not-allowed' : 'pointer',
                             width: '100%', opacity: telebirrLoading ? 0.7 : 1,
                           }}
                         >
@@ -1343,13 +1339,12 @@ export default function BillingPage() {
                           type="button"
                           onClick={handlePayWithChapa}
                           disabled={chapaLoading}
+                          className="btn-primary"
                           style={{
                             display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'center',
-                            padding: '10px 14px', borderRadius: '8px', fontSize: '0.85rem', fontWeight: 700,
-                            background: chapaLoading ? '#a3d977' : 'linear-gradient(135deg, #7DC242, #5a9e2f)',
-                            border: 'none', color: '#ffffff', cursor: chapaLoading ? 'not-allowed' : 'pointer',
-                            width: '100%', boxShadow: '0 2px 8px rgba(125, 194, 66, 0.4)',
-                            transition: 'all 0.2s ease'
+                            padding: '10px 14px', fontSize: '0.85rem', fontWeight: 700,
+                            cursor: chapaLoading ? 'not-allowed' : 'pointer',
+                            width: '100%', transition: 'all 0.2s ease'
                           }}
                         >
                           {chapaLoading
@@ -1366,16 +1361,14 @@ export default function BillingPage() {
                           setPayMethod('4');
                           setPayReference('Waived / Free Service');
                         }}
+                        className={payMethod === '4' ? 'btn-primary' : 'btn-secondary'}
                         style={{
                           display: 'flex', alignItems: 'center', gap: '6px', justifyContent: 'center',
-                          padding: '7px 14px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 700,
-                          background: payMethod === '4' ? '#f59e0b' : '#fffbeb',
-                          border: '1px solid #f59e0b',
-                          color: payMethod === '4' ? '#ffffff' : '#92400e',
+                          padding: '7px 14px', fontSize: '0.78rem', fontWeight: 700,
                           cursor: 'pointer', width: '100%'
                         }}
                       >
-                        â˜‘ Waive / Mark as Free Service
+                        ☑ Waive / Mark as Free Service
                       </button>
 
                       <button type="submit" className="btn-primary" style={{ justifyContent: 'center', marginTop: '4px' }}>
@@ -2029,14 +2022,14 @@ export default function BillingPage() {
                   <button
                     onClick={handleVerifyChapa}
                     disabled={chapaVerifying}
+                    className="btn-primary"
                     style={{
-                      padding: '12px', borderRadius: 8, fontWeight: 700, fontSize: '0.9rem',
-                      background: chapaVerifying ? '#5a9e2f' : 'linear-gradient(135deg, #7DC242, #5a9e2f)',
-                      border: 'none', color: '#fff', cursor: chapaVerifying ? 'not-allowed' : 'pointer',
+                      padding: '12px', fontWeight: 700, fontSize: '0.9rem',
+                      cursor: chapaVerifying ? 'not-allowed' : 'pointer',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8
                     }}
                   >
-                    {chapaVerifying ? <><Loader2 size={16} className="animate-spin" /> Verifyingâ€¦</> : <><CheckCircle2 size={16} /> Verify Payment</>}
+                    {chapaVerifying ? <><Loader2 size={16} className="animate-spin" /> Verifying…</> : <><CheckCircle2 size={16} /> Verify Payment</>}
                   </button>
 
                   {chapaCheckoutUrl && (

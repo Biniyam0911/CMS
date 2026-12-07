@@ -55,7 +55,7 @@ export default function TriagePage() {
   const [height, setHeight] = useState<string>('');
   const [bloodGlucose, setBloodGlucose] = useState<string>('');
   const [painScale, setPainScale] = useState<number>(0);
-  const [triageCat, setTriageCat] = useState<string>('Yellow');
+  const [triageCat, setTriageCat] = useState<string>('');
   const [chiefComplaint, setChiefComplaint] = useState<string>('');
   const [nurseNotes, setNurseNotes] = useState<string>('');
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -275,7 +275,7 @@ export default function TriagePage() {
       setHeight(h ? String(h) : '');
       setBloodGlucose(bg ? String(bg) : '');
       setPainScale(ps || 0);
-      setTriageCat(tc || 'Yellow');
+      setTriageCat(tc || '');
       setChiefComplaint((cc && cc !== 'Nurse Triage Walk-in Intake') ? cc : '');
       setNurseNotes(nn || '');
     } else {
@@ -289,6 +289,7 @@ export default function TriagePage() {
       setHeight('');
       setBloodGlucose('');
       setPainScale(0);
+      setTriageCat('');
       setChiefComplaint('');
       setNurseNotes('');
     }
@@ -437,8 +438,8 @@ export default function TriagePage() {
         patientId: selectedItem.patientId || selectedItem.PatientId || selectedItem.id || selectedItem.Id,
         appointmentId: selectedItem.appointmentId || selectedItem.AppointmentId,
         queueId: selectedItem.queueId || selectedItem.QueueId,
-        triageCategory: triageCat,
-        priorityLevel: triageCat === 'Red' ? 1 : (triageCat === 'Orange' ? 2 : (triageCat === 'Yellow' ? 3 : (triageCat === 'Green' ? 4 : 5))),
+        triageCategory: triageCat || null,
+        priorityLevel: triageCat === 'Red' ? 1 : (triageCat === 'Orange' ? 2 : (triageCat === 'Yellow' ? 3 : (triageCat === 'Green' ? 4 : (triageCat === 'Blue' ? 5 : 4)))),
         systolicBP: sysBP ? parseInt(sysBP) : null,
         diastolicBP: diaBP ? parseInt(diaBP) : null,
         heartRate: heartRate ? parseInt(heartRate) : null,
@@ -1703,7 +1704,7 @@ body { width: 5in; height: 2in; font-family: 'Courier New', Courier, monospace; 
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '8px' }}>
                 <button type="button" onClick={() => setShowHoldModal(null)} className="btn-secondary">Cancel</button>
-                <button type="submit" className="btn-primary" style={{ background: '#d97706', borderColor: '#d97706' }}>
+                <button type="submit" className="btn-primary">
                   <PauseCircle size={15} /> Confirm Hold
                 </button>
               </div>

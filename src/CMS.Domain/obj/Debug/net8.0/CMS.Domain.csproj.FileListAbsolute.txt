@@ -10,3 +10,6 @@ C:\Users\ASUS\source\repos\CMS\src\CMS.Domain\obj\Debug\net8.0\refint\CMS.Domain
 C:\Users\ASUS\source\repos\CMS\src\CMS.Domain\obj\Debug\net8.0\CMS.Domain.pdb
 C:\Users\ASUS\source\repos\CMS\src\CMS.Domain\obj\Debug\net8.0\ref\CMS.Domain.dll
 C:\Users\ASUS\source\repos\CMS\src\CMS.Domain\obj\Debug\net8.0\CMS.Domain.sourcelink.json
+C:\Users\ASUS\.gemini\antigravity\brain\a66e690c-1fd2-4ab7-a189-9ce579e4465b\scratch\api-build\CMS.Domain.deps.json
+C:\Users\ASUS\.gemini\antigravity\brain\a66e690c-1fd2-4ab7-a189-9ce579e4465b\scratch\api-build\CMS.Domain.dll
+C:\Users\ASUS\.gemini\antigravity\brain\a66e690c-1fd2-4ab7-a189-9ce579e4465b\scratch\api-build\CMS.Domain.pdb

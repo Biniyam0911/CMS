@@ -474,7 +474,7 @@ public class PharmacyService
         return result;
     }
 
-    public async Task DispenseDrugAsync(DispenseDrugDto dto)
+    public async Task DispenseDrugAsync(DispenseDrugDto dto, byte tenantId = 1)
     {
         using var conn = _dbFactory.CreateConnection();
         var sql = @"
@@ -499,8 +499,8 @@ public class PharmacyService
             {
                 await conn.ExecuteAsync(@"
                     INSERT INTO Notifications (TenantId, RecipientUserId, Channel, Subject, Body, Priority, NotificationType, RefType, StatusId, CreatedAt)
-                    VALUES (1, NULL, 3, 'Formulary Drug Low Stock: ' + @GenericName, 'Medication ' + @GenericName + ' stock is low (' + CAST(@StockQuantity AS VARCHAR) + ' units remaining). Reorder recommended.', 2, 'MedicationLowStock', 'Pharmacist,Admin', 1, GETDATE())",
-                    new { GenericName = (string)lowStock.GenericName, StockQuantity = (int)lowStock.StockQuantity });
+                    VALUES (@TenantId, NULL, 3, 'Formulary Drug Low Stock: ' + @GenericName, 'Medication ' + @GenericName + ' stock is low (' + CAST(@StockQuantity AS VARCHAR) + ' units remaining). Reorder recommended.', 2, 'MedicationLowStock', 'Pharmacist,Admin', 1, GETDATE())",
+                    new { TenantId = tenantId, GenericName = (string)lowStock.GenericName, StockQuantity = (int)lowStock.StockQuantity });
             }
         }
         catch { /* non-blocking notification */ }

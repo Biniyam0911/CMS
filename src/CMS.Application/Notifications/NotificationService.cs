@@ -23,7 +23,9 @@ public class NotificationService
             VALUES (@TenantId, @RecipientUserId, @RecipientEmail, @RecipientPhone, 3, @Subject, @Body, @Priority, ISNULL(@NotificationType, 'General'), @RefType, @RefId, 1);
             SELECT SCOPE_IDENTITY();";
 
-        return await conn.ExecuteScalarAsync<long>(sql, dto);
+        long id = await conn.ExecuteScalarAsync<long>(sql, dto);
+        await InvalidateNotificationCacheAsync(dto.TenantId, dto.RecipientUserId);
+        return id;
     }
 
     public async Task<List<NotificationItemDto>> GetNotificationsAsync(byte tenantId, int? userId = null, string? role = null)
@@ -55,8 +57,15 @@ public class NotificationService
     public async Task<bool> MarkAsReadAsync(long notificationId)
     {
         using var conn = _dbFactory.CreateConnection();
+        var notif = await conn.QueryFirstOrDefaultAsync<dynamic>("SELECT TenantId, RecipientUserId FROM Notifications WHERE Id = @Id", new { Id = notificationId });
         var sql = "UPDATE Notifications SET StatusId = 2, SentAt = GETDATE() WHERE Id = @Id";
         int rows = await conn.ExecuteAsync(sql, new { Id = notificationId });
+        if (notif != null)
+        {
+            byte tId = (byte)notif.TenantId;
+            int? uId = (int?)notif.RecipientUserId;
+            await InvalidateNotificationCacheAsync(tId, uId);
+        }
         return rows > 0;
     }
 
@@ -70,6 +79,7 @@ public class NotificationService
               AND StatusId = 1
               AND (RecipientUserId IS NULL OR @UserId IS NULL OR RecipientUserId = @UserId)";
         int rows = await conn.ExecuteAsync(sql, new { TenantId = tenantId, UserId = userId });
+        await InvalidateNotificationCacheAsync(tenantId, userId);
         return rows > 0;
     }
 
@@ -81,7 +91,7 @@ public class NotificationService
             VALUES (@TenantId, NULL, 3, @Subject, @Body, @Priority, @NotificationType, @TargetRole, 1, GETDATE());
             SELECT SCOPE_IDENTITY();";
 
-        return await conn.ExecuteScalarAsync<long>(sql, new {
+        long id = await conn.ExecuteScalarAsync<long>(sql, new {
             TenantId = tenantId,
             Subject = dto.Subject,
             Body = dto.Body,
@@ -89,6 +99,9 @@ public class NotificationService
             NotificationType = dto.NotificationType,
             TargetRole = dto.TargetRole ?? "All"
         });
+
+        await InvalidateNotificationCacheAsync(tenantId);
+        return id;
     }
 
     public async Task<string?> GetRoleNotificationRulesAsync(byte tenantId)
@@ -119,6 +132,16 @@ public class NotificationService
         }
         catch { /* non-blocking */ }
 
+        await InvalidateNotificationCacheAsync(tenantId);
         return rows > 0;
+    }
+
+    private async Task InvalidateNotificationCacheAsync(byte tenantId, int? userId = null)
+    {
+        await _cache.RemoveAsync($"notif:{tenantId}:0");
+        if (userId.HasValue && userId.Value > 0)
+        {
+            await _cache.RemoveAsync($"notif:{tenantId}:{userId.Value}");
+        }
     }
 }

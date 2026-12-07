@@ -41,6 +41,7 @@ using CMS.Infrastructure.Cache;
 using CMS.Infrastructure.Data;
 using CMS.Infrastructure.LabIntegration;
 using CMS.Infrastructure.Notifications;
+using CMS.API.BackgroundServices;
 using CMS.Infrastructure.BackgroundServices;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -181,6 +182,7 @@ builder.Services.AddSingleton<LisTcpListenerService>();
 builder.Services.AddSingleton<ILisTcpListenerService>(sp => sp.GetRequiredService<LisTcpListenerService>());
 builder.Services.AddHostedService<LisTcpListenerService>(sp => sp.GetRequiredService<LisTcpListenerService>());
 builder.Services.AddHostedService<DatabaseBackupBackgroundService>();
+builder.Services.AddHostedService<AppointmentReminderBackgroundService>();
 
 
 builder.Services.AddScoped<AuthManagementService>();
@@ -201,6 +203,11 @@ builder.Services.AddScoped<ModuleManagementService>();
 builder.Services.AddScoped<SettingsAndApiService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<CMS.Application.Notifications.SmsGatewayService>();
+builder.Services.AddHttpClient("AfroMessage", client =>
+{
+    client.BaseAddress = new Uri("https://api.afromessage.com/");
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
 builder.Services.AddScoped<CMS.Application.Billing.TelebirrPaymentService>();
 builder.Services.AddScoped<CMS.Application.Billing.ChapaPaymentService>();
 builder.Services.AddHttpClient("Chapa", client =>

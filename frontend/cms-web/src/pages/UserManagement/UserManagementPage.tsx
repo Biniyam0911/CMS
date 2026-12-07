@@ -17,6 +17,7 @@ import {
 import {
   NOTIFICATION_EVENTS,
   getRoleNotificationRules,
+  initRoleNotificationRules,
   saveRoleNotificationRules,
   DEFAULT_ROLE_RULES,
   RoleNotificationMatrix
@@ -88,6 +89,7 @@ export default function UserManagementPage() {
 
   // Notification Manager State
   const [notificationRules, setNotificationRules] = useState<RoleNotificationMatrix>(getRoleNotificationRules());
+  const [savingRules, setSavingRules] = useState(false);
   const [testEventType, setTestEventType] = useState<string>('EmergencyTriage');
   const [testTargetRole, setTestTargetRole] = useState<string>('All');
   const [testMessage, setTestMessage] = useState<string>('Emergency: Vital signs critical. Immediate attention requested in Triage Room 1.');
@@ -108,9 +110,10 @@ export default function UserManagementPage() {
   };
 
   const handleSaveNotificationRules = async () => {
-    saveRoleNotificationRules(notificationRules);
+    setSavingRules(true);
     try {
       await api.post('/notifications/rules', { settingKey: 'Notification.RoleRules', settingValue: JSON.stringify(notificationRules) });
+      saveRoleNotificationRules(notificationRules);
       await logAudit({
         tableName: 'NotificationRules',
         recordId: 'Notification.RoleRules',
@@ -118,9 +121,14 @@ export default function UserManagementPage() {
         oldValues: null,
         newValues: notificationRules
       });
-    } catch {}
-    setSaveSuccessToast('✓ Role notification rules saved successfully to database and active clinic profile!');
-    setTimeout(() => setSaveSuccessToast(null), 4000);
+      setSaveSuccessToast('✓ Role notification rules saved successfully to database and active clinic profile!');
+    } catch (err) {
+      console.error('Failed to save notification rules to database:', err);
+      alert('Failed to save notification rules to database.');
+    } finally {
+      setSavingRules(false);
+      setTimeout(() => setSaveSuccessToast(null), 4000);
+    }
   };
 
   const handleResetNotificationDefaults = () => {
@@ -132,32 +140,39 @@ export default function UserManagementPage() {
     setTestSending(true);
     const eventDef = NOTIFICATION_EVENTS.find(ev => ev.key === testEventType);
     const subject = eventDef?.name || 'Clinical Alert';
-    const notifItem = {
-      id: Date.now(),
-      subject,
-      body: testMessage,
-      priority: eventDef?.category === 'Critical' ? 1 : 2,
-      notificationType: testEventType,
-      statusId: 1,
-      createdAt: new Date().toISOString(),
-      targetRole: testTargetRole
-    };
 
     try {
-      await api.post('/notifications/broadcast', {
+      const res: any = await api.post('/notifications/broadcast', {
         subject,
         body: testMessage,
         notificationType: testEventType,
         targetRole: testTargetRole === 'All' ? null : testTargetRole,
         priority: eventDef?.category === 'Critical' ? 1 : 2
       });
-    } catch {}
 
-    // Dispatch locally so UI immediately fires Toast and increments Bell
-    window.dispatchEvent(new CustomEvent('cms_new_notification', { detail: notifItem }));
-    setTestSending(false);
-    setSaveSuccessToast(`✓ Test alert "${subject}" sent to ${testTargetRole}!`);
-    setTimeout(() => setSaveSuccessToast(null), 4000);
+      const returnedId = res?.notificationId || res?.NotificationId || res?.data?.notificationId || res?.data?.NotificationId || Date.now();
+
+      const notifItem = {
+        id: returnedId,
+        subject,
+        body: testMessage,
+        priority: eventDef?.category === 'Critical' ? 1 : 2,
+        notificationType: testEventType,
+        statusId: 1,
+        createdAt: new Date().toISOString(),
+        targetRole: testTargetRole
+      };
+
+      // Dispatch locally so UI immediately fires Toast and increments Bell
+      window.dispatchEvent(new CustomEvent('cms_new_notification', { detail: notifItem }));
+      setSaveSuccessToast(`✓ Test alert "${subject}" sent to ${testTargetRole}!`);
+    } catch (err) {
+      console.error('Failed to send test notification:', err);
+      alert('Failed to send test notification.');
+    } finally {
+      setTestSending(false);
+      setTimeout(() => setSaveSuccessToast(null), 4000);
+    }
   };
 
   // Role CRUD Modal States
@@ -479,6 +494,9 @@ export default function UserManagementPage() {
     fetchUsersAndRoles();
     initRolePermissions().then(perms => {
       setRolePermissions(perms);
+    });
+    initRoleNotificationRules().then(rules => {
+      setNotificationRules(rules);
     });
   }, []);
 
@@ -1108,7 +1126,7 @@ export default function UserManagementPage() {
                             type="button"
                             onClick={() => handleOpenEditRole(r)}
                             className="btn-secondary"
-                            style={{ padding: '4px 8px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                            style={{ padding: '4px 10px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '4px' }}
                             title="Edit Role details"
                           >
                             <Edit3 size={13} /> Edit
@@ -1118,7 +1136,7 @@ export default function UserManagementPage() {
                               type="button"
                               onClick={() => handleDeleteRole(r)}
                               className="btn-secondary"
-                              style={{ padding: '4px 8px', fontSize: '0.75rem', color: '#ef4444', borderColor: '#fca5a5' }}
+                              style={{ padding: '4px 10px', fontSize: '0.75rem', color: '#ef4444' }}
                               title="Delete Role"
                             >
                               <Trash2 size={13} />
@@ -1162,7 +1180,6 @@ export default function UserManagementPage() {
                       display: 'flex',
                       alignItems: 'center',
                       gap: '8px',
-                      borderRadius: '8px',
                       fontWeight: isSelected ? 700 : 500
                     }}
                   >
@@ -1170,11 +1187,12 @@ export default function UserManagementPage() {
                     {r.name}
                     <span
                       style={{
-                        padding: '1px 6px',
+                        padding: '2px 8px',
                         borderRadius: '10px',
                         fontSize: '0.7rem',
-                        background: isSelected ? 'rgba(255,255,255,0.25)' : 'var(--bg-card)',
-                        border: '1px solid var(--border-color)'
+                        background: isSelected ? 'rgba(56, 189, 248, 0.15)' : 'rgba(0,0,0,0.04)',
+                        border: '1px solid var(--border-color)',
+                        color: isSelected ? '#0284c7' : 'var(--text-muted)'
                       }}
                     >
                       {allowedCount} modules
@@ -1214,19 +1232,22 @@ export default function UserManagementPage() {
                 <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)' }}>QUICK SUITE PRESETS:</span>
                 <button
                   onClick={() => handleGrantPreset(['PATIENTS', 'TRIAGE', 'EMR', 'INPATIENT', 'APPOINTMENTS', 'QUEUE', 'LAB', 'PHARMACY'])}
-                  style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534', padding: '3px 8px', borderRadius: '6px', fontSize: '0.72rem', cursor: 'pointer', fontWeight: 600 }}
+                  className="btn-secondary"
+                  style={{ padding: '4px 10px', fontSize: '0.72rem', fontWeight: 600, color: '#059669' }}
                 >
                   + Grant Clinical Suite (EMR, IPD, Triage, Appointments)
                 </button>
                 <button
                   onClick={() => handleGrantPreset(['BILLING', 'REPORTS', 'REPORT_BUILDER'])}
-                  style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af', padding: '3px 8px', borderRadius: '6px', fontSize: '0.72rem', cursor: 'pointer', fontWeight: 600 }}
+                  className="btn-secondary"
+                  style={{ padding: '4px 10px', fontSize: '0.72rem', fontWeight: 600, color: '#0284c7' }}
                 >
                   + Grant Financial &amp; Cashier Suite (Billing, ERCA, Telebirr, Reports)
                 </button>
                 <button
                   onClick={() => handleGrantPreset(['TRIAGE', 'INPATIENT', 'QUEUE', 'APPOINTMENTS'])}
-                  style={{ background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', padding: '3px 8px', borderRadius: '6px', fontSize: '0.72rem', cursor: 'pointer', fontWeight: 600 }}
+                  className="btn-secondary"
+                  style={{ padding: '4px 10px', fontSize: '0.72rem', fontWeight: 600, color: '#d97706' }}
                 >
                   + Grant Nursing Suite (Triage, Wards, Bed Care, Queue)
                 </button>
@@ -1412,8 +1433,9 @@ export default function UserManagementPage() {
               <button onClick={handleResetNotificationDefaults} className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                 <RotateCcw size={14} /> Reset Defaults
               </button>
-              <button onClick={handleSaveNotificationRules} className="btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Save size={15} /> Save Notification Rules
+              <button onClick={handleSaveNotificationRules} disabled={savingRules} className="btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                {savingRules ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                <span>{savingRules ? 'Saving Rules...' : 'Save Notification Rules'}</span>
               </button>
             </div>
           </div>
@@ -2291,8 +2313,8 @@ export default function UserManagementPage() {
 
       {/* Modal: Add or Edit Role */}
       {(showAddRoleModal || editingRole) && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
-          <div className="glass-panel" style={{ width: '100%', maxWidth: '480px', padding: '24px' }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px' }}>
+          <div className="glass-panel" style={{ width: '100%', maxWidth: '480px', padding: '26px', background: 'rgba(255, 255, 255, 0.96)', backdropFilter: 'blur(20px)', border: '1px solid rgba(186, 230, 253, 0.8)', borderRadius: '16px', boxShadow: '0 25px 60px -15px rgba(2, 132, 199, 0.25), 0 0 0 1px rgba(186, 230, 253, 0.6)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Key size={18} color="#0284c7" />
@@ -2303,7 +2325,7 @@ export default function UserManagementPage() {
               <button
                 type="button"
                 onClick={() => { setShowAddRoleModal(false); setEditingRole(null); }}
-                style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
               >
                 <X size={18} />
               </button>

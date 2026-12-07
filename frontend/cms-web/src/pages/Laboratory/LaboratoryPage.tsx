@@ -1681,14 +1681,11 @@ export default function LaboratoryPage() {
                   setDateTo(today);
                   setShowAllDates(false);
                 }}
-                className="btn-secondary"
+                className={(!showAllDates && dateFrom === todayStr && dateTo === todayStr) ? 'btn-primary' : 'btn-secondary'}
                 style={{
-                  padding: '5px 10px',
+                  padding: '5px 12px',
                   fontSize: '0.74rem',
-                  fontWeight: 600,
-                  background: (!showAllDates && dateFrom === todayStr && dateTo === todayStr) ? '#0284c7' : '#ffffff',
-                  color: (!showAllDates && dateFrom === todayStr && dateTo === todayStr) ? '#ffffff' : undefined,
-                  borderColor: (!showAllDates && dateFrom === todayStr && dateTo === todayStr) ? '#0284c7' : undefined
+                  fontWeight: 600
                 }}
               >
                 Today
@@ -1697,14 +1694,11 @@ export default function LaboratoryPage() {
               <button
                 type="button"
                 onClick={() => setShowAllDates(!showAllDates)}
-                className="btn-secondary"
+                className={showAllDates ? 'btn-primary' : 'btn-secondary'}
                 style={{
-                  padding: '5px 10px',
+                  padding: '5px 12px',
                   fontSize: '0.74rem',
-                  fontWeight: 600,
-                  background: showAllDates ? '#0284c7' : '#ffffff',
-                  color: showAllDates ? '#ffffff' : undefined,
-                  borderColor: showAllDates ? '#0284c7' : undefined
+                  fontWeight: 600
                 }}
               >
                 {showAllDates ? '✓ Viewing All Dates' : 'All Orders'}
@@ -1740,7 +1734,7 @@ export default function LaboratoryPage() {
                 type="button"
                 onClick={() => loadLabData(dateFrom, dateTo, showAllDates)}
                 className="btn-secondary"
-                style={{ padding: '5px 10px', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', background: '#ffffff', whiteSpace: 'nowrap' }}
+                style={{ padding: '5px 12px', display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', whiteSpace: 'nowrap' }}
               >
                 <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
               </button>
@@ -1860,25 +1854,25 @@ export default function LaboratoryPage() {
                           type="button"
                           onClick={(e) => { e.stopPropagation(); handlePrintRequisition(o); }}
                           className="btn-secondary"
-                          style={{ padding: '5px 10px', fontSize: '0.73rem', background: '#ffffff', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 600, color: '#0369a1', borderColor: '#bae6fd' }}
+                          style={{ padding: '5px 12px', fontSize: '0.73rem', display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}
                           title="Print Laboratory Requisition / External Referral Slip"
                         >
-                          <Printer size={13} color="#0284c7" /> Print Requisition / Referral
+                          <Printer size={13} /> Print Requisition / Referral
                         </button>
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); handleSaveOrderResults(o.id, false); }}
                           className="btn-secondary"
-                          style={{ padding: '5px 10px', fontSize: '0.73rem', background: '#f8fafc', borderColor: '#94a3b8', color: '#1e293b', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                          style={{ padding: '5px 12px', fontSize: '0.73rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                           title="Save encoded / received results to database"
                         >
-                          <Save size={13} color="#475569" /> Save Results
+                          <Save size={13} /> Save Results
                         </button>
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); handleSaveOrderResults(o.id, true); }}
                           className="btn-primary"
-                          style={{ padding: '5px 11px', fontSize: '0.73rem', background: '#059669', borderColor: '#059669', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                          style={{ padding: '5px 14px', fontSize: '0.73rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                           title="Verify and approve results — makes them visible to Doctor in EMR"
                         >
                           <Check size={13} /> Verify &amp; Approve
@@ -1898,10 +1892,10 @@ export default function LaboratoryPage() {
                               type="button"
                               onClick={() => handleReceiveFromMachine(o.id)}
                               className="btn-secondary"
-                              style={{ padding: '3px 9px', fontSize: '0.72rem', background: '#ecfdf5', borderColor: '#6ee7b7', color: '#047857', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 700 }}
+                              style={{ padding: '3px 10px', fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}
                               title="Receive results directly from connected analyzer machine"
                             >
-                              <Zap size={12} color="#059669" /> Receive from Analyzer
+                              <Zap size={12} /> Receive from Analyzer
                             </button>
                           )}
                         </div>
@@ -1919,10 +1913,10 @@ export default function LaboratoryPage() {
                                   type="button"
                                   onClick={() => handleReceiveFromMachine(o.id, test.testCode, test.itemId)}
                                   className="btn-secondary"
-                                  style={{ padding: '2px 8px', fontSize: '0.68rem', fontWeight: 700, background: '#ffffff', color: '#0284c7', borderColor: '#93c5fd', display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '6px' }}
+                                  style={{ padding: '2px 8px', fontSize: '0.68rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px', marginLeft: '6px' }}
                                   title={`Pull live analyzer reading for ${test.testCode}`}
                                 >
-                                  <Zap size={11} color="#0284c7" /> Get Machine Result
+                                  <Zap size={11} /> Get Machine Result
                                 </button>
                                 <span className={test.status === 'Resulted' || test.status === 'Verified' ? 'badge badge-normal' : 'badge badge-warning'} style={{ fontSize: '0.68rem', marginLeft: 'auto' }}>{test.status}</span>
                               </div>
@@ -2002,24 +1996,24 @@ export default function LaboratoryPage() {
                               type="button"
                               onClick={() => handlePrintRequisition(o)}
                               className="btn-secondary"
-                              style={{ padding: '6px 14px', fontSize: '0.78rem', background: '#ffffff', display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600, color: '#0369a1', borderColor: '#bae6fd' }}
+                              style={{ padding: '6px 14px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}
                               title="Print Laboratory Requisition / External Referral Slip"
                             >
-                              <Printer size={14} color="#0284c7" /> Print Requisition / Referral Slip
+                              <Printer size={14} /> Print Requisition / Referral Slip
                             </button>
                             <button
                               type="button"
                               onClick={() => handleSaveOrderResults(o.id, false)}
                               className="btn-secondary"
-                              style={{ padding: '6px 14px', fontSize: '0.78rem', background: '#f8fafc', borderColor: '#94a3b8', color: '#1e293b', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                              style={{ padding: '6px 14px', fontSize: '0.78rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                             >
-                              <Save size={14} color="#475569" /> Save Draft Results
+                              <Save size={14} /> Save Draft Results
                             </button>
                             <button
                               type="button"
                               onClick={() => handleSaveOrderResults(o.id, true)}
                               className="btn-primary"
-                              style={{ padding: '6px 16px', fontSize: '0.78rem', background: '#059669', borderColor: '#059669', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                              style={{ padding: '6px 16px', fontSize: '0.78rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                               title="Verify and approve results — moves to Verified Results tab & makes live in Doctor EMR"
                             >
                               <Check size={14} /> Verify &amp; Approve Results
@@ -2175,11 +2169,9 @@ export default function LaboratoryPage() {
                             onClick={(e) => { e.stopPropagation(); handleReverseVerification(o.id); }}
                             className="btn-secondary"
                             style={{
-                              padding: '6px 12px',
+                              padding: '6px 14px',
                               fontSize: '0.76rem',
                               color: '#b91c1c',
-                              borderColor: '#fca5a5',
-                              background: '#ffffff',
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '6px',
@@ -2193,7 +2185,7 @@ export default function LaboratoryPage() {
                             type="button"
                             onClick={(e) => { e.stopPropagation(); handlePrintReport(o); }}
                             className="btn-primary"
-                            style={{ padding: '6px 14px', fontSize: '0.76rem', background: '#0284c7', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}
+                            style={{ padding: '6px 14px', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}
                             title="Print official clinical laboratory report"
                           >
                             <Printer size={14} /> Print Official Report
@@ -2282,7 +2274,7 @@ export default function LaboratoryPage() {
                               type="button"
                               onClick={() => handleReverseVerification(o.id)}
                               className="btn-secondary"
-                              style={{ color: '#b91c1c', borderColor: '#fca5a5', background: '#fff', display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontWeight: 700 }}
+                              style={{ color: '#b91c1c', display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 14px', fontWeight: 700 }}
                               title="Remove verification and return back to worklist"
                             >
                               <RotateCcw size={14} color="#b91c1c" /> Reverse Verification
@@ -2291,7 +2283,7 @@ export default function LaboratoryPage() {
                               type="button"
                               onClick={() => handlePrintReport(o)}
                               className="btn-primary"
-                              style={{ background: '#0284c7', display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 16px', fontWeight: 700 }}
+                              style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 16px', fontWeight: 700 }}
                             >
                               <Printer size={15} /> Print Verified Diagnostic Report
                             </button>
@@ -2370,12 +2362,9 @@ export default function LaboratoryPage() {
                       onClick={() => handleAdvanceCustody(o.id, step)}
                       className={o.custodyStep === step ? 'btn-primary' : 'btn-secondary'}
                       style={{
-                        padding: '5px 9px',
+                        padding: '5px 12px',
                         fontSize: '0.72rem',
-                        fontWeight: 600,
-                        background: o.custodyStep === step ? '#0284c7' : '#ffffff',
-                        color: o.custodyStep === step ? '#ffffff' : undefined,
-                        borderColor: o.custodyStep === step ? '#0284c7' : undefined
+                        fontWeight: 600
                       }}
                     >
                       {step}
@@ -2800,7 +2789,7 @@ export default function LaboratoryPage() {
                     window.print();
                   }}
                   className="btn-primary"
-                  style={{ background: '#0284c7', display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 16px', fontWeight: 700 }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '7px 16px', fontWeight: 700 }}
                 >
                   <Printer size={16} /> Print / Save PDF
                 </button>

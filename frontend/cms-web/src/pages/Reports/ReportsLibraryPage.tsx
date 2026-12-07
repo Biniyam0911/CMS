@@ -85,6 +85,14 @@ const REPORT_DEFS: ReportDef[] = [
     icon: <Package size={20} color="#059669" />,
     filterFields: ['dateFrom', 'dateTo'],
   },
+  {
+    id: 10, key: 'REPORT_LAB_SALES',
+    title: 'Laboratory Sales Report',
+    category: 'Laboratory',
+    desc: 'Itemized laboratory test sales, quantities, unit prices, and revenue breakdown by date range.',
+    icon: <FlaskConical size={20} color="#0284c7" />,
+    filterFields: ['dateFrom', 'dateTo'],
+  },
 ];
 
 const AGE_GROUPS = ['<1', '1-4', '5-14', '15-29', '30-64', '≥65'];
@@ -162,6 +170,7 @@ export default function ReportsLibraryPage() {
           REPORT_FACIAL_PLC: '/reports/facial-plc',
           REPORT_FACIAL_OTHER: '/reports/facial-other',
           REPORT_COSMETICS_SALES: '/reports/cosmetics-sales',
+          REPORT_LAB_SALES: '/reports/laboratory-sales',
         };
         const endpoint = endpointMap[report.key];
         const qs = '?' + new URLSearchParams(params).toString();

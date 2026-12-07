@@ -604,7 +604,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
           <title>Prescription Slip - ${activePatient?.name || 'Patient'}</title>
           <style>
             * { box-sizing: border-box; margin: 0; padding: 0; }
-            body { font-family: 'Plus Jakarta Sans', Arial, -apple-system, sans-serif; background: #ffffff; color: #1c1917; padding: 8px 12px; font-size: 10px; }
+            body { font-family: 'Urbanist', 'Plus Jakarta Sans', Arial, -apple-system, sans-serif; background: #ffffff; color: #1c1917; padding: 8px 12px; font-size: 10px; }
             table { width: 100%; border-collapse: collapse; }
             th, td { text-align: left; padding: 4px 6px; }
             @page { size: A5; margin: 8mm; }
@@ -653,7 +653,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
           <title>Medical Certificate - ${activePatient?.name || 'Patient'}</title>
           <style>
             * { box-sizing: border-box; margin: 0; padding: 0; }
-            body { font-family: 'Plus Jakarta Sans', Arial, -apple-system, sans-serif; background: #ffffff; color: #1c1917; padding: 24px; }
+            body { font-family: 'Urbanist', 'Plus Jakarta Sans', Arial, -apple-system, sans-serif; background: #ffffff; color: #1c1917; padding: 24px; }
             table { width: 100%; border-collapse: collapse; }
             @page { size: A5 landscape; margin: 8mm; }
           </style>
@@ -2480,14 +2480,12 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
               onClick={() => setShowPrescribeModal(true)}
               className="btn-primary"
               style={{
-                background: 'linear-gradient(135deg, #059669, #047857)',
                 fontWeight: 700,
                 fontSize: '0.835rem',
                 padding: '8px 16px',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '7px',
-                boxShadow: '0 2px 6px rgba(5, 150, 105, 0.25)'
+                gap: '7px'
               }}
             >
               <Pill size={16} /> + Prescribe
@@ -2496,7 +2494,6 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
               onClick={() => setShowOrderModal(true)}
               className="btn-primary"
               style={{
-                background: 'linear-gradient(135deg, #0284c7, #0369a1)',
                 fontWeight: 700,
                 fontSize: '0.835rem',
                 padding: '8px 16px',
@@ -3058,7 +3055,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                   type="button"
                   onClick={() => setShowPrescribeModal(true)}
                   className="btn-primary"
-                  style={{ padding: '5px 12px', fontSize: '0.74rem', background: '#059669', borderColor: '#059669', display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 700 }}
+                  style={{ padding: '5px 12px', fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 700 }}
                 >
                   <Pill size={14} /> + Prescribe Medications
                 </button>
@@ -3235,15 +3232,13 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                 type="submit"
                 className="btn-primary"
                 style={{
-                  background: 'linear-gradient(135deg, #c89345, #b47a32)',
-                  borderColor: '#c89345',
                   justifyContent: 'center',
                   marginTop: '8px',
                   padding: '9px',
                   fontWeight: 700
                 }}
               >
-                <Award size={15} /> Save & Issue Certificate
+                <Award size={15} /> Save &amp; Issue Certificate
               </button>
             </form>
           </div>
@@ -4318,7 +4313,8 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                     <button
                       type="button"
                       onClick={() => setShowOrderModal(false)}
-                      style={{ padding: '8px 16px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', color: '#475569', cursor: 'pointer', fontWeight: 600, fontSize: '0.8rem' }}
+                      className="btn-secondary"
+                      style={{ padding: '8px 16px', fontSize: '0.8rem' }}
                     >
                       Cancel
                     </button>
@@ -4326,18 +4322,15 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                       type="button"
                       onClick={handleSubmitAllOrders}
                       disabled={orderBasket.length === 0}
+                      className="btn-primary"
                       style={{
                         padding: '9px 20px',
-                        borderRadius: '8px',
-                        background: orderBasket.length === 0 ? '#94a3b8' : '#0284c7',
-                        color: '#fff',
-                        border: 'none',
-                        cursor: orderBasket.length === 0 ? 'not-allowed' : 'pointer',
-                        fontWeight: 700,
                         fontSize: '0.82rem',
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '7px'
+                        gap: '7px',
+                        opacity: orderBasket.length === 0 ? 0.5 : 1,
+                        cursor: orderBasket.length === 0 ? 'not-allowed' : 'pointer'
                       }}
                     >
                       <Send size={14} />
@@ -4838,14 +4831,13 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                         style={{
                           flex: 1.6,
                           padding: '10px 8px',
-                          background: prescribeBasket.length === 0 ? '#94a3b8' : 'linear-gradient(135deg,#059669,#047857)',
-                          borderColor: '#059669',
                           fontWeight: 700,
                           fontSize: '0.84rem',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: '6px'
+                          gap: '6px',
+                          opacity: (prescribeBasket.length === 0 || isSubmittingPrescription) ? 0.5 : 1
                         }}
                       >
                         <Send size={15} />

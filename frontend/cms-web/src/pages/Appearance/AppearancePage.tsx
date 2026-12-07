@@ -6,6 +6,11 @@ import {
 } from 'lucide-react';
 
 export const PRESET_THEMES: Record<string, Record<string, string>> = {
+  'Ice Blue & Ocean (Default)': {
+    '--bg-dark': '#f0f6fa', '--bg-card': '#ffffff', '--bg-sidebar': '#ffffff', '--accent-blue': '#0284c7',
+    '--accent-emerald': '#14b8a6', '--accent-rose': '#f43f5e', '--accent-amber': '#f59e0b',
+    '--text-main': '#0c2338', '--text-secondary': '#1e3a5f', '--border-color': '#d4e5f0', '--card-radius': '12px'
+  },
   'Classic Clinical': {
     '--bg-dark': '#f5f5f7', '--bg-card': '#ffffff', '--bg-sidebar': '#ffffff', '--accent-blue': '#0071e3',
     '--accent-emerald': '#34c759', '--accent-rose': '#ff3b30', '--accent-amber': '#ff9500',
@@ -38,7 +43,7 @@ export const PRESET_THEMES: Record<string, Record<string, string>> = {
   }
 };
 
-export const DEFAULT_THEME: Record<string, string> = PRESET_THEMES['Classic Clinical'];
+export const DEFAULT_THEME: Record<string, string> = PRESET_THEMES['Ice Blue & Ocean (Default)'];
 
 export const PRESET_WATERMARKS = [
   { name: 'Caduceus Medical', url: 'https://images.unsplash.com/photo-1505751172876-fa1923c5c528?auto=format&fit=crop&w=400&q=80' },
@@ -109,9 +114,9 @@ export default function AppearancePage() {
   const [fontFamily, setFontFamily] = useState<string>(() => {
     try {
       const uKey = currentUser || 'admin';
-      return localStorage.getItem(`cms_font_user_${uKey}`) || localStorage.getItem('cms_font_global') || "'Plus Jakarta Sans', 'Inter', sans-serif";
+      return localStorage.getItem(`cms_font_user_${uKey}`) || localStorage.getItem('cms_font_global') || "'Urbanist', 'Plus Jakarta Sans', sans-serif";
     } catch {
-      return "'Plus Jakarta Sans', 'Inter', sans-serif";
+      return "'Urbanist', 'Plus Jakarta Sans', sans-serif";
     }
   });
 
@@ -218,6 +223,10 @@ export default function AppearancePage() {
     localStorage.removeItem(`cms_watermark_user_${uKey}`);
     localStorage.removeItem('cms_bg_mode');
     localStorage.removeItem('cms_watermark_url');
+
+    setFontFamily("'Urbanist', 'Plus Jakarta Sans', sans-serif");
+    document.documentElement.style.setProperty('--font-family', "'Urbanist', 'Plus Jakarta Sans', sans-serif");
+    document.documentElement.style.setProperty('--font-heading', "'Urbanist', 'Plus Jakarta Sans', sans-serif");
 
     window.dispatchEvent(new CustomEvent('cms_user_theme_changed', {
       detail: {
@@ -359,7 +368,7 @@ export default function AppearancePage() {
       </div>
 
       {/* Main Tabs Navigation */}
-      <div style={{ display: 'flex', gap: '6px', borderBottom: '1px solid var(--border-color)', paddingBottom: '2px', overflowX: 'auto' }}>
+      <div role="tablist" style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-color)', paddingBottom: '8px', overflowX: 'auto' }}>
         {[
           { key: 'background', label: 'System Background & Watermark', icon: ImageIcon },
           { key: 'typography', label: 'Typography & Fonts', icon: Type },
@@ -369,18 +378,22 @@ export default function AppearancePage() {
         ].map(({ key, label, icon: Icon }) => (
           <button
             key={key}
+            role="tab"
+            aria-selected={themeSection === key}
             onClick={() => setThemeSection(key as any)}
+            className={themeSection === key ? 'btn-primary' : 'btn-secondary'}
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              padding: '10px 18px',
-              border: 'none',
-              background: 'none',
-              borderBottom: themeSection === key ? '2.5px solid #0071e3' : '2.5px solid transparent',
-              color: themeSection === key ? '#0071e3' : 'var(--text-secondary)',
-              fontWeight: themeSection === key ? 800 : 600,
-              fontSize: '0.88rem',
+              padding: '8px 16px',
+              borderRadius: '10px',
+              background: 'transparent',
+              border: themeSection === key ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+              boxShadow: themeSection === key ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+              color: themeSection === key ? '#0284c7' : 'var(--text-secondary)',
+              fontWeight: themeSection === key ? 700 : 600,
+              fontSize: '0.85rem',
               cursor: 'pointer',
               whiteSpace: 'nowrap'
             }}
@@ -643,6 +656,7 @@ export default function AppearancePage() {
           <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>Font Family</h4>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
             {[
+              { label: 'Urbanist (Modern Geometric — Recommended)', font: "'Urbanist', 'Plus Jakarta Sans', sans-serif" },
               { label: 'Plus Jakarta Sans (Modern Clean)', font: "'Plus Jakarta Sans', sans-serif" },
               { label: 'Inter (High Legibility)', font: "'Inter', sans-serif" },
               { label: 'System UI (Apple / Segoe UI)', font: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" },

@@ -521,32 +521,48 @@ export default function ReportBuilderPage() {
 
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
           {exportedAlert && <span className="badge badge-normal"><Check size={12} /> {exportedAlert}</span>}
-          <div style={{ display: 'flex', background: '#f1f5f9', borderRadius: '8px', padding: '3px', width: isMobile ? '100%' : 'auto' }}>
+          <div role="tablist" style={{ display: 'flex', gap: '8px', background: 'transparent', width: isMobile ? '100%' : 'auto' }}>
             <button
+              role="tab"
+              aria-selected={activeTab === 'visual'}
               onClick={() => setActiveTab('visual')}
+              className={activeTab === 'visual' ? 'btn-primary' : 'btn-secondary'}
               style={{
                 flex: isMobile ? 1 : 'initial',
-                padding: '6px 14px', borderRadius: '6px', border: 'none', cursor: 'pointer',
-                fontWeight: 600, fontSize: '0.78rem',
-                background: activeTab === 'visual' ? '#0284c7' : 'transparent',
-                color: activeTab === 'visual' ? '#fff' : 'var(--text-muted)'
+                padding: '6px 14px',
+                borderRadius: '10px',
+                background: 'transparent',
+                border: activeTab === 'visual' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+                boxShadow: activeTab === 'visual' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+                cursor: 'pointer',
+                fontWeight: 600,
+                fontSize: '0.78rem',
+                color: activeTab === 'visual' ? '#0284c7' : 'var(--text-secondary)'
               }}
             >
               <Database size={13} style={{ marginRight: '5px', verticalAlign: 'middle' }} /> Visual Joins Builder
             </button>
             <button
+              role="tab"
+              aria-selected={activeTab === 'sql'}
               onClick={() => {
                 setActiveTab('sql');
                 if (activeTab === 'visual') {
                   setCustomSql(visualSql);
                 }
               }}
+              className={activeTab === 'sql' ? 'btn-primary' : 'btn-secondary'}
               style={{
                 flex: isMobile ? 1 : 'initial',
-                padding: '6px 14px', borderRadius: '6px', border: 'none', cursor: 'pointer',
-                fontWeight: 600, fontSize: '0.78rem',
-                background: activeTab === 'sql' ? '#0284c7' : 'transparent',
-                color: activeTab === 'sql' ? '#fff' : 'var(--text-muted)'
+                padding: '6px 14px',
+                borderRadius: '10px',
+                background: 'transparent',
+                border: activeTab === 'sql' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+                boxShadow: activeTab === 'sql' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+                cursor: 'pointer',
+                fontWeight: 600,
+                fontSize: '0.78rem',
+                color: activeTab === 'sql' ? '#0284c7' : 'var(--text-secondary)'
               }}
             >
               <Code size={13} style={{ marginRight: '5px', verticalAlign: 'middle' }} /> SQL Query Editor

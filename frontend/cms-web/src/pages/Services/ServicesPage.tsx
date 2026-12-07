@@ -1089,8 +1089,8 @@ export default function ServicesPage() {
       {/* MODAL: ADD / EDIT LABORATORY TEST & ANALYTE BUILDER                       */}
       {/* ========================================================================= */}
       {showLabModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(28,25,23,0.65)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: isMobile ? '8px' : '16px' }}>
-          <div className="glass-panel" style={{ width: '100%', maxWidth: '880px', maxHeight: '92vh', overflowY: 'auto', padding: isMobile ? '16px' : '24px', background: '#ffffff', border: '1px solid var(--border-color)', borderRadius: '12px' }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: isMobile ? '8px' : '16px' }}>
+          <div className="glass-panel" style={{ width: '100%', maxWidth: '880px', maxHeight: '92vh', overflowY: 'auto', padding: isMobile ? '16px' : '26px', background: 'rgba(255, 255, 255, 0.96)', backdropFilter: 'blur(20px)', border: '1px solid rgba(186, 230, 253, 0.8)', borderRadius: '16px', boxShadow: '0 25px 60px -15px rgba(2, 132, 199, 0.25), 0 0 0 1px rgba(186, 230, 253, 0.6)' }}>
             
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: '1px solid var(--border-color)', paddingBottom: '10px' }}>
               <div>
@@ -1367,8 +1367,8 @@ export default function ServicesPage() {
       {/* MODAL: ADD / EDIT CLINICAL SERVICE (Every Parameter Editable)             */}
       {/* ========================================================================= */}
       {showServiceModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(28,25,23,0.65)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: isMobile ? '8px' : '16px' }}>
-          <div className="glass-panel" style={{ width: '100%', maxWidth: '640px', maxHeight: '92vh', overflowY: 'auto', padding: isMobile ? '16px' : '24px', background: '#ffffff', border: '1px solid var(--border-color)', borderRadius: '12px' }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: isMobile ? '8px' : '16px' }}>
+          <div className="glass-panel" style={{ width: '100%', maxWidth: '640px', maxHeight: '92vh', overflowY: 'auto', padding: isMobile ? '16px' : '26px', background: 'rgba(255, 255, 255, 0.96)', backdropFilter: 'blur(20px)', border: '1px solid rgba(186, 230, 253, 0.8)', borderRadius: '16px', boxShadow: '0 25px 60px -15px rgba(2, 132, 199, 0.25), 0 0 0 1px rgba(186, 230, 253, 0.6)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: '1px solid var(--border-color)', paddingBottom: '10px' }}>
               <div>
                 <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>
@@ -1490,7 +1490,7 @@ export default function ServicesPage() {
               {/* Footer Buttons */}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px', borderTop: '1px solid var(--border-color)', paddingTop: '12px' }}>
                 <button type="button" onClick={() => setShowServiceModal(false)} className="btn-secondary">Cancel</button>
-                <button type="submit" className="btn-primary" style={{ background: '#0284c7', borderColor: '#0284c7' }}>
+                <button type="submit" className="btn-primary">
                   <Check size={14} /> {editingService ? 'Update Clinical Service' : 'Create Clinical Service'}
                 </button>
               </div>
@@ -1503,8 +1503,8 @@ export default function ServicesPage() {
       {/* MODAL: ADD / EDIT CATEGORY                                                */}
       {/* ========================================================================= */}
       {showCategoryModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(28,25,23,0.65)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: isMobile ? '8px' : '16px' }}>
-          <div className="glass-panel" style={{ width: '100%', maxWidth: '520px', padding: isMobile ? '16px' : '24px', background: '#ffffff', border: '1px solid var(--border-color)', borderRadius: '12px' }}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.55)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: isMobile ? '8px' : '16px' }}>
+          <div className="glass-panel" style={{ width: '100%', maxWidth: '520px', padding: isMobile ? '16px' : '26px', background: 'rgba(255, 255, 255, 0.96)', backdropFilter: 'blur(20px)', border: '1px solid rgba(186, 230, 253, 0.8)', borderRadius: '16px', boxShadow: '0 25px 60px -15px rgba(2, 132, 199, 0.25), 0 0 0 1px rgba(186, 230, 253, 0.6)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: '1px solid var(--border-color)', paddingBottom: '10px' }}>
               <div>
                 <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>

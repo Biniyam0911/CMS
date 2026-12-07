@@ -18,7 +18,7 @@ import {
   Pill, CreditCard, BarChart3, FileSpreadsheet, Globe, ShieldCheck,
   Boxes, Key, Settings, Plug, LogOut, LucideIcon, HeartPulse, Layers,
   ChevronLeft, ChevronRight, Stethoscope, Activity, Building2, Bed, Video, X, KeyRound,
-  DollarSign, Coins, Palette, ClipboardList, Baby, Sparkles, Package
+  DollarSign, Coins, Palette, ClipboardList, Baby, Sparkles, Package, MessageSquare
 } from 'lucide-react';
 
 import { hasModuleAccess } from '../utils/permissions';
@@ -27,9 +27,9 @@ import './Sidebar.css';
 export type ModuleKey =
   | 'DASHBOARD' | 'PATIENTS' | 'TRIAGE' | 'EMR' | 'ANC' | 'INPATIENT' | 'APPOINTMENTS' | 'QUEUE'
   | 'FACIAL' | 'COSMETICS' | 'LAB' | 'PHARMACY' | 'BILLING' | 'PAYROLL' | 'REPORTS' | 'REPORT_BUILDER'
-  | 'REPORT_SALES' | 'REPORT_COSMETICS_SALES' | 'REPORT_AGE_STRATIFIED' | 'REPORT_SEX_STRATIFIED' | 'REPORT_DOCTOR_PERFORMANCE' | 'REPORT_DIAGNOSIS' | 'REPORT_PROCEDURE' | 'REPORT_MY_PATIENT_SUMMARY' | 'REPORT_NURSE_ORDERS' | 'REPORT_FACIAL_PLC' | 'REPORT_FACIAL_OTHER'
+  | 'REPORT_SALES' | 'REPORT_COSMETICS_SALES' | 'REPORT_LAB_SALES' | 'REPORT_AGE_STRATIFIED' | 'REPORT_SEX_STRATIFIED' | 'REPORT_DOCTOR_PERFORMANCE' | 'REPORT_DIAGNOSIS' | 'REPORT_PROCEDURE' | 'REPORT_MY_PATIENT_SUMMARY' | 'REPORT_NURSE_ORDERS' | 'REPORT_FACIAL_PLC' | 'REPORT_FACIAL_OTHER'
   | 'PATIENT_PORTAL' | 'USER_MGMT' | 'SERVICE_MGMT' | 'MODULE_MGMT' | 'API_MGMT'
-  | 'SETTINGS' | 'APPEARANCE' | 'INTEGRATIONS' | 'AUDIT_LOG' | 'TELEMED' | 'CHANGE_PASSWORD';
+  | 'SETTINGS' | 'APPEARANCE' | 'INTEGRATIONS' | 'SMS_MESSAGING' | 'AUDIT_LOG' | 'TELEMED' | 'CHANGE_PASSWORD';
 
 interface SidebarProps {
   activeModule: ModuleKey;
@@ -42,54 +42,56 @@ interface SidebarProps {
   onLogout: () => void;
 }
 
-export const MODULE_ITEMS: { key: ModuleKey; label: string; category: string; icon: LucideIcon }[] = [
+export const MODULE_ITEMS: { key: ModuleKey; label: string; category: string; icon: LucideIcon; color: string }[] = [
   // Standalone Core
-  { key: 'DASHBOARD', label: 'Dashboard', category: 'Core', icon: LayoutDashboard },
+  { key: 'DASHBOARD', label: 'Dashboard', category: 'Core', icon: LayoutDashboard, color: '#0284c7' },
 
   // Clinical
-  { key: 'PATIENTS', label: 'Patient Registry', category: 'Clinical', icon: Users },
-  { key: 'TRIAGE', label: 'Triage & Vitals', category: 'Clinical', icon: HeartPulse },
-  { key: 'EMR', label: 'EMR & Consultation', category: 'Clinical', icon: FileHeart },
-  { key: 'FACIAL', label: 'Facial', category: 'Clinical', icon: Sparkles },
-  { key: 'COSMETICS', label: 'Cosmetics', category: 'Clinical', icon: Package },
-  { key: 'ANC', label: 'Antenatal Care (ANC)', category: 'Clinical', icon: Baby },
-  { key: 'INPATIENT', label: 'Inpatient & Beds', category: 'Clinical', icon: Bed },
-  { key: 'APPOINTMENTS', label: 'Appointments', category: 'Clinical', icon: Calendar },
-  { key: 'QUEUE', label: 'Queue Board', category: 'Clinical', icon: ListOrdered },
-  { key: 'TELEMED', label: 'Telemedicine', category: 'Clinical', icon: Video },
-  { key: 'LAB', label: 'Laboratory (LIS)', category: 'Clinical', icon: FlaskConical },
-  { key: 'PHARMACY', label: 'Dispensary', category: 'Clinical', icon: Pill },
+  { key: 'PATIENTS', label: 'Patient Registry', category: 'Clinical', icon: Users, color: '#2563eb' },
+  { key: 'TRIAGE', label: 'Triage & Vitals', category: 'Clinical', icon: HeartPulse, color: '#ef4444' },
+  { key: 'EMR', label: 'EMR & Consultation', category: 'Clinical', icon: FileHeart, color: '#10b981' },
+  { key: 'FACIAL', label: 'Facial', category: 'Clinical', icon: Sparkles, color: '#ec4899' },
+  { key: 'COSMETICS', label: 'Cosmetics', category: 'Clinical', icon: Package, color: '#d946ef' },
+  { key: 'ANC', label: 'Antenatal Care (ANC)', category: 'Clinical', icon: Baby, color: '#f43f5e' },
+  { key: 'INPATIENT', label: 'Inpatient & Beds', category: 'Clinical', icon: Bed, color: '#8b5cf6' },
+  { key: 'APPOINTMENTS', label: 'Appointments', category: 'Clinical', icon: Calendar, color: '#f59e0b' },
+  { key: 'QUEUE', label: 'Queue Board', category: 'Clinical', icon: ListOrdered, color: '#06b6d4' },
+  { key: 'TELEMED', label: 'Telemedicine', category: 'Clinical', icon: Video, color: '#6366f1' },
+  { key: 'LAB', label: 'Laboratory (LIS)', category: 'Clinical', icon: FlaskConical, color: '#14b8a6' },
+  { key: 'PHARMACY', label: 'Dispensary', category: 'Clinical', icon: Pill, color: '#16a34a' },
 
   // Financial
-  { key: 'BILLING', label: 'Billing & Invoices', category: 'Financial', icon: CreditCard },
-  { key: 'PAYROLL', label: 'Doctor Payroll', category: 'Financial', icon: Coins },
+  { key: 'BILLING', label: 'Billing & Invoices', category: 'Financial', icon: CreditCard, color: '#059669' },
+  { key: 'PAYROLL', label: 'Doctor Payroll', category: 'Financial', icon: Coins, color: '#eab308' },
 
   // Reports
-  { key: 'REPORT_SALES', label: 'Sales Report', category: 'Reports', icon: DollarSign },
-  { key: 'REPORT_COSMETICS_SALES', label: 'Cosmetics Sales Report', category: 'Reports', icon: Package },
-  { key: 'REPORT_FACIAL_PLC', label: 'Facial PLC Report', category: 'Reports', icon: Sparkles },
-  { key: 'REPORT_FACIAL_OTHER', label: 'Other Facial Report', category: 'Reports', icon: Activity },
-  { key: 'REPORT_AGE_STRATIFIED', label: 'Age Stratified Report', category: 'Reports', icon: BarChart3 },
-  { key: 'REPORT_SEX_STRATIFIED', label: 'Sex Stratified Report', category: 'Reports', icon: Users },
-  { key: 'REPORT_DOCTOR_PERFORMANCE', label: 'Doctor Performance', category: 'Reports', icon: Stethoscope },
-  { key: 'REPORT_MY_PATIENT_SUMMARY', label: 'My Patient Summary', category: 'Reports', icon: FileHeart },
-  { key: 'REPORT_DIAGNOSIS', label: 'Diagnosis Report', category: 'Reports', icon: FileHeart },
-  { key: 'REPORT_PROCEDURE', label: 'Procedure Report', category: 'Reports', icon: Activity },
-  { key: 'REPORT_NURSE_ORDERS', label: 'Nurse Order Follow-up', category: 'Reports', icon: ClipboardList },
-  { key: 'REPORT_BUILDER', label: 'Report Builder', category: 'Reports', icon: FileSpreadsheet },
+  { key: 'REPORT_SALES', label: 'Sales Report', category: 'Reports', icon: DollarSign, color: '#34d399' },
+  { key: 'REPORT_COSMETICS_SALES', label: 'Cosmetics Sales Report', category: 'Reports', icon: Package, color: '#c026d3' },
+  { key: 'REPORT_LAB_SALES', label: 'Laboratory Sales Report', category: 'Reports', icon: FlaskConical, color: '#0284c7' },
+  { key: 'REPORT_FACIAL_PLC', label: 'Facial PLC Report', category: 'Reports', icon: Sparkles, color: '#fb7185' },
+  { key: 'REPORT_FACIAL_OTHER', label: 'Other Facial Report', category: 'Reports', icon: Activity, color: '#0ea5e9' },
+  { key: 'REPORT_AGE_STRATIFIED', label: 'Age Stratified Report', category: 'Reports', icon: BarChart3, color: '#3b82f6' },
+  { key: 'REPORT_SEX_STRATIFIED', label: 'Sex Stratified Report', category: 'Reports', icon: Users, color: '#a855f7' },
+  { key: 'REPORT_DOCTOR_PERFORMANCE', label: 'Doctor Performance', category: 'Reports', icon: Stethoscope, color: '#d97706' },
+  { key: 'REPORT_MY_PATIENT_SUMMARY', label: 'My Patient Summary', category: 'Reports', icon: FileHeart, color: '#0d9488' },
+  { key: 'REPORT_DIAGNOSIS', label: 'Diagnosis Report', category: 'Reports', icon: FileHeart, color: '#e11d48' },
+  { key: 'REPORT_PROCEDURE', label: 'Procedure Report', category: 'Reports', icon: Activity, color: '#0284c7' },
+  { key: 'REPORT_NURSE_ORDERS', label: 'Nurse Order Follow-up', category: 'Reports', icon: ClipboardList, color: '#4f46e5' },
+  { key: 'REPORT_BUILDER', label: 'Report Builder', category: 'Reports', icon: FileSpreadsheet, color: '#38bdf8' },
 
   // Portals
-  { key: 'PATIENT_PORTAL', label: 'Patient Portal', category: 'Portals', icon: Globe },
+  { key: 'PATIENT_PORTAL', label: 'Patient Portal', category: 'Portals', icon: Globe, color: '#0891b2' },
 
   // Admin
-  { key: 'SERVICE_MGMT', label: 'Service Management', category: 'Admin', icon: Layers },
-  { key: 'USER_MGMT', label: 'Users & RBAC', category: 'Admin', icon: ShieldCheck },
-  { key: 'AUDIT_LOG', label: 'Audit Log', category: 'Admin', icon: ShieldCheck },
-  { key: 'MODULE_MGMT', label: 'Module Manager', category: 'Admin', icon: Boxes },
-  { key: 'API_MGMT', label: 'API & Webhooks', category: 'Admin', icon: Key },
-  { key: 'SETTINGS', label: 'Clinic Settings', category: 'Admin', icon: Settings },
-  { key: 'APPEARANCE', label: 'Appearance', category: 'Admin', icon: Palette },
-  { key: 'INTEGRATIONS', label: 'Integrations', category: 'Admin', icon: Plug },
+  { key: 'SERVICE_MGMT', label: 'Service Management', category: 'Admin', icon: Layers, color: '#1d4ed8' },
+  { key: 'USER_MGMT', label: 'Users & RBAC', category: 'Admin', icon: ShieldCheck, color: '#4338ca' },
+  { key: 'AUDIT_LOG', label: 'Audit Log', category: 'Admin', icon: ShieldCheck, color: '#64748b' },
+  { key: 'MODULE_MGMT', label: 'Module Manager', category: 'Admin', icon: Boxes, color: '#7c3aed' },
+  { key: 'API_MGMT', label: 'API & Webhooks', category: 'Admin', icon: Key, color: '#ea580c' },
+  { key: 'SETTINGS', label: 'Clinic Settings', category: 'Admin', icon: Settings, color: '#475569' },
+  { key: 'APPEARANCE', label: 'Appearance', category: 'Admin', icon: Palette, color: '#f43f5e' },
+  { key: 'SMS_MESSAGING', label: 'SMS Messaging', category: 'Admin', icon: MessageSquare, color: '#06b6d4' },
+  { key: 'INTEGRATIONS', label: 'Integrations', category: 'Admin', icon: Plug, color: '#0d9488' },
 ];
 
 export default function Sidebar({
@@ -224,7 +226,7 @@ export default function Sidebar({
                 onClick={() => handleItemClick(item.key)}
                 title={effectiveCollapsed ? item.label : undefined}
               >
-                <Icon size={18} className="nav-icon" />
+                <Icon size={18} className="nav-icon" style={{ color: isActive ? '#4ade80' : item.color }} />
                 {!effectiveCollapsed && <span className="nav-label">{item.label}</span>}
               </button>
             );
@@ -270,67 +272,105 @@ export default function Sidebar({
           boxShadow: isMobile && isMobileOpen ? '10px 0 35px rgba(0, 0, 0, 0.15)' : 'none'
         }}
       >
-        {/* Brand Header */}
-        <div className="sidebar-brand-wrapper">
-          <div 
-            className="sidebar-brand-identity"
-            onClick={() => handleItemClick('DASHBOARD')}
-            title={clinicName}
+        {/* Minimized Header Row: Logo, App Name, and Collapse Toggle on the same line */}
+        {effectiveCollapsed && !isMobile ? (
+          <div
+            style={{
+              padding: '12px 8px 10px 8px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '8px',
+              borderBottom: '1px solid #f1f5f9',
+              marginBottom: '10px'
+            }}
           >
-            <div className="sidebar-brand-cross-icon" />
-            {!effectiveCollapsed && (
-              <h1 className="sidebar-brand-title" title={clinicName}>
-                {clinicName}
-              </h1>
-            )}
-          </div>
-
-          {/* Desktop collapse toggle or Mobile close button */}
-          {isMobile ? (
-            <button
-              onClick={onCloseMobile}
-              className="sidebar-collapse-btn"
-              title="Close Navigation"
+            <div
+              className="sidebar-facility-icon-badge"
+              title={clinicName}
+              style={{ width: '28px', height: '28px', minWidth: '28px', borderRadius: '7px' }}
             >
-              <X size={18} />
+              <Building2 size={15} />
+            </div>
+            <button
+              onClick={() => setIsCollapsed(false)}
+              className="sidebar-collapse-btn"
+              style={{ width: '28px', height: '28px' }}
+              title="Expand Sidebar"
+            >
+              <ChevronRight size={15} />
             </button>
-          ) : (
-            !effectiveCollapsed && (
+          </div>
+        ) : (
+          <div
+            style={{
+              padding: '10px 12px 10px 12px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '8px',
+              borderBottom: '1px solid #f1f5f9',
+              marginBottom: '10px'
+            }}
+          >
+            {/* Minimized Logo and App Name */}
+            <div
+              className="sidebar-facility-card"
+              title={clinicName}
+              style={{
+                margin: 0,
+                padding: '2px 4px',
+                background: 'transparent',
+                border: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                flex: 1,
+                minWidth: 0
+              }}
+            >
+              <div
+                className="sidebar-facility-icon-badge"
+                style={{ width: '28px', height: '28px', minWidth: '28px', borderRadius: '7px' }}
+              >
+                <Building2 size={15} />
+              </div>
+              <div className="sidebar-facility-info" style={{ minWidth: 0 }}>
+                <div
+                  className="sidebar-facility-name"
+                  style={{ fontSize: '0.84rem', fontWeight: 700, lineHeight: 1.2 }}
+                >
+                  {clinicName}
+                </div>
+                <div
+                  className="sidebar-facility-badge"
+                  style={{ fontSize: '0.62rem', color: '#94a3b8', marginTop: '1px' }}
+                >
+                  Clinical Operating System
+                </div>
+              </div>
+            </div>
+
+            {/* Collapse / Close Toggle on the Same Line */}
+            {isMobile ? (
+              <button
+                onClick={onCloseMobile}
+                className="sidebar-collapse-btn"
+                title="Close Navigation"
+                style={{ flexShrink: 0 }}
+              >
+                <X size={16} />
+              </button>
+            ) : (
               <button
                 onClick={() => setIsCollapsed(true)}
                 className="sidebar-collapse-btn"
                 title="Collapse Sidebar"
+                style={{ flexShrink: 0 }}
               >
                 <ChevronLeft size={16} />
               </button>
-            )
-          )}
-        </div>
-
-        {/* Facility / Clinic Card */}
-        <div className="sidebar-facility-card" title={clinicName}>
-          <div className="sidebar-facility-icon-badge">
-            <Building2 size={18} />
-          </div>
-          {!effectiveCollapsed && (
-            <div className="sidebar-facility-info">
-              <div className="sidebar-facility-name">{clinicName}</div>
-              <div className="sidebar-facility-badge">Clinical Operating System</div>
-            </div>
-          )}
-        </div>
-
-        {/* Expand button when collapsed on desktop */}
-        {!isMobile && effectiveCollapsed && (
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '10px' }}>
-            <button
-              onClick={() => setIsCollapsed(false)}
-              className="sidebar-collapse-btn"
-              style={{ width: '34px', height: '34px' }}
-              title="Expand Sidebar"
-            >
-              <ChevronRight size={16} />
-            </button>
+            )}
           </div>
         )}
 
@@ -345,7 +385,11 @@ export default function Sidebar({
                 onClick={() => handleItemClick('DASHBOARD')}
                 title={effectiveCollapsed ? 'Dashboard' : undefined}
               >
-                <LayoutDashboard size={18} className="nav-icon" />
+                <LayoutDashboard
+                  size={18}
+                  className="nav-icon"
+                  style={{ color: activeModule === 'DASHBOARD' ? '#4ade80' : (dashboardItem?.color || '#0284c7') }}
+                />
                 {!effectiveCollapsed && <span className="nav-label">Dashboard</span>}
               </button>
             </div>
@@ -398,7 +442,11 @@ export default function Sidebar({
               onClick={() => handleItemClick('CHANGE_PASSWORD')}
               title={effectiveCollapsed ? 'Change Password' : undefined}
             >
-              <KeyRound size={18} className="nav-icon" />
+              <KeyRound
+                size={18}
+                className="nav-icon"
+                style={{ color: activeModule === 'CHANGE_PASSWORD' ? '#4ade80' : '#f59e0b' }}
+              />
               {!effectiveCollapsed && <span className="nav-label">Change Password</span>}
             </button>
           )}

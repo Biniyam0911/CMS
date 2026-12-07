@@ -412,7 +412,7 @@ export default function PharmacyPage() {
             </button>
           )}
           {(activeSubTab === 'prescriptions' || activeSubTab === 'sold') && (
-            <button onClick={() => setShowDirectOrderModal(true)} className="btn-primary" style={{ background: '#34c759', borderColor: '#34c759', whiteSpace: 'nowrap' }}>
+            <button onClick={() => setShowDirectOrderModal(true)} className="btn-primary" style={{ whiteSpace: 'nowrap' }}>
               <Plus size={16} /> New Direct Order (OTC)
             </button>
           )}
@@ -1313,18 +1313,13 @@ export default function PharmacyPage() {
                   <button
                     type="button"
                     onClick={() => setOrderType('registered')}
+                    className={orderType === 'registered' ? 'btn-primary' : 'btn-secondary'}
                     style={{
                       flex: 1,
-                      padding: '6px 12px',
-                      borderRadius: '8px',
-                      border: 'none',
+                      padding: '7px 14px',
                       fontSize: '0.8rem',
                       fontWeight: 600,
-                      cursor: 'pointer',
-                      background: orderType === 'registered' ? '#ffffff' : 'transparent',
-                      color: orderType === 'registered' ? '#0071e3' : 'var(--text-muted)',
-                      boxShadow: orderType === 'registered' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                      transition: 'all 0.15s ease'
+                      justifyContent: 'center'
                     }}
                   >
                     Registered Patient
@@ -1332,18 +1327,13 @@ export default function PharmacyPage() {
                   <button
                     type="button"
                     onClick={() => setOrderType('walkin')}
+                    className={orderType === 'walkin' ? 'btn-primary' : 'btn-secondary'}
                     style={{
                       flex: 1,
-                      padding: '6px 12px',
-                      borderRadius: '8px',
-                      border: 'none',
+                      padding: '7px 14px',
                       fontSize: '0.8rem',
                       fontWeight: 600,
-                      cursor: 'pointer',
-                      background: orderType === 'walkin' ? '#ffffff' : 'transparent',
-                      color: orderType === 'walkin' ? '#0071e3' : 'var(--text-muted)',
-                      boxShadow: orderType === 'walkin' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                      transition: 'all 0.15s ease'
+                      justifyContent: 'center'
                     }}
                   >
                     Walk-in OTC Customer
@@ -1461,7 +1451,6 @@ export default function PharmacyPage() {
                     (orderType === 'registered' && !doPatientId && patientsList.length === 0)
                   }
                   className="btn-primary"
-                  style={{ background: '#34c759', borderColor: '#34c759' }}
                 >
                   {doSubmitting ? 'Invoicing & Billing...' : 'Save & Bill'}
                 </button>

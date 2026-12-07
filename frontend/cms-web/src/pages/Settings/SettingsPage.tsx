@@ -14,6 +14,7 @@ const APP_ICONS = [
 ];
 
 const FONT_OPTIONS = [
+  { value: "'Urbanist', 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", label: 'Urbanist (Modern Geometric — Default)' },
   { value: "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", label: 'Plus Jakarta Sans (Modern)' },
   { value: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", label: 'Inter (Clean)' },
   { value: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", label: 'System Default' },

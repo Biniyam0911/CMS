@@ -438,38 +438,41 @@ export const AntenatalCarePage: React.FC = () => {
           </div>
         </div>
 
-        {/* Center: Apple-style Segmented Control */}
+        {/* Center: View Navigation Tabs */}
         <div
+          role="tablist"
           style={{
-            background: '#e5e5ea',
-            padding: '3px',
-            borderRadius: '10px',
+            background: 'transparent',
             display: 'inline-flex',
-            gap: '3px'
+            gap: '8px'
           }}
         >
           <button
+            role="tab"
+            aria-selected={viewMode === 'DASHBOARD'}
             onClick={() => setViewMode('DASHBOARD')}
+            className={viewMode === 'DASHBOARD' ? 'btn-primary' : 'btn-secondary'}
             style={{
-              background: viewMode === 'DASHBOARD' ? '#ffffff' : 'transparent',
-              color: viewMode === 'DASHBOARD' ? '#0071e3' : 'var(--text-secondary)',
-              border: 'none',
-              borderRadius: '7px',
+              background: 'transparent',
+              color: viewMode === 'DASHBOARD' ? '#0284c7' : 'var(--text-secondary)',
+              border: viewMode === 'DASHBOARD' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+              boxShadow: viewMode === 'DASHBOARD' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+              borderRadius: '10px',
               padding: '6px 14px',
-              fontWeight: viewMode === 'DASHBOARD' ? 600 : 500,
+              fontWeight: viewMode === 'DASHBOARD' ? 700 : 600,
               fontSize: '0.8rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
-              boxShadow: viewMode === 'DASHBOARD' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-              transition: 'all 0.15s ease'
+              gap: '6px'
             }}
           >
             <LayoutDashboard size={14} />
             Dashboard
           </button>
           <button
+            role="tab"
+            aria-selected={viewMode === 'WORKSPACE'}
             onClick={() => {
               if (workspaceDetail) {
                 setViewMode('WORKSPACE');
@@ -477,41 +480,43 @@ export const AntenatalCarePage: React.FC = () => {
                 setIsSearchModalOpen(true);
               }
             }}
+            className={viewMode === 'WORKSPACE' ? 'btn-primary' : 'btn-secondary'}
             style={{
-              background: viewMode === 'WORKSPACE' ? '#ffffff' : 'transparent',
-              color: viewMode === 'WORKSPACE' ? '#0071e3' : 'var(--text-secondary)',
-              border: 'none',
-              borderRadius: '7px',
+              background: 'transparent',
+              color: viewMode === 'WORKSPACE' ? '#0284c7' : 'var(--text-secondary)',
+              border: viewMode === 'WORKSPACE' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+              boxShadow: viewMode === 'WORKSPACE' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+              borderRadius: '10px',
               padding: '6px 14px',
-              fontWeight: viewMode === 'WORKSPACE' ? 600 : 500,
+              fontWeight: viewMode === 'WORKSPACE' ? 700 : 600,
               fontSize: '0.8rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
-              boxShadow: viewMode === 'WORKSPACE' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-              transition: 'all 0.15s ease'
+              gap: '6px'
             }}
           >
             <Stethoscope size={14} />
             Clinical Workspace
           </button>
           <button
+            role="tab"
+            aria-selected={viewMode === 'REPORTS'}
             onClick={() => setViewMode('REPORTS')}
+            className={viewMode === 'REPORTS' ? 'btn-primary' : 'btn-secondary'}
             style={{
-              background: viewMode === 'REPORTS' ? '#ffffff' : 'transparent',
-              color: viewMode === 'REPORTS' ? '#0071e3' : 'var(--text-secondary)',
-              border: 'none',
-              borderRadius: '7px',
+              background: 'transparent',
+              color: viewMode === 'REPORTS' ? '#0284c7' : 'var(--text-secondary)',
+              border: viewMode === 'REPORTS' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+              boxShadow: viewMode === 'REPORTS' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+              borderRadius: '10px',
               padding: '6px 14px',
-              fontWeight: viewMode === 'REPORTS' ? 600 : 500,
+              fontWeight: viewMode === 'REPORTS' ? 700 : 600,
               fontSize: '0.8rem',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
-              boxShadow: viewMode === 'REPORTS' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-              transition: 'all 0.15s ease'
+              gap: '6px'
             }}
           >
             <FileText size={14} />

@@ -198,28 +198,143 @@ public class SmsController : ControllerBase
         _smsService = smsService;
     }
 
+    [HttpGet("config")]
+    public async Task<IActionResult> GetAfroMessageConfig()
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        var cfg = await _smsService.GetAfroMessageConfigAsync(tenantId);
+        return Ok(ApiResponse<AfroMessageConfigDto>.Ok(cfg));
+    }
+
+    [HttpPost("config")]
+    public async Task<IActionResult> SaveAfroMessageConfig([FromBody] UpdateAfroMessageConfigDto dto)
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        await _smsService.SaveAfroMessageConfigAsync(tenantId, dto);
+        return Ok(ApiResponse<string>.Ok("AfroMessage configuration saved."));
+    }
+
     [HttpPost("send")]
     public async Task<IActionResult> SendSms([FromBody] SendSmsRequestDto dto)
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
-        long id = await _smsService.SendSmsAsync(tenantId, dto.RecipientPhone, dto.Message, dto.TriggerEvent, dto.PatientId);
-        return Ok(ApiResponse<object>.Ok(new { SmsId = id, Message = "SMS dispatched via Ethio Telecom Gateway." }));
+        try
+        {
+            long id = await _smsService.SendSmsAsync(tenantId, dto.RecipientPhone, dto.Message, dto.TriggerEvent, dto.PatientId);
+            return Ok(ApiResponse<object>.Ok(new { SmsId = id, Message = "SMS dispatched via AfroMessage Gateway." }));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ApiResponse<object>.Fail(ex.Message));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<object>.Fail(ex.Message));
+        }
+    }
+
+    [HttpGet("audiences/frequent-visitors")]
+    public async Task<IActionResult> GetFrequentVisitors([FromQuery] int minVisits = 11, [FromQuery] int limit = 100)
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        var list = await _smsService.GetFrequentVisitorPatientsAsync(tenantId, minVisits, limit);
+        return Ok(ApiResponse<List<CMS.Application.Notifications.SmsAudiencePatientDto>>.Ok(list));
+    }
+
+    [HttpGet("audiences/top-paying")]
+    public async Task<IActionResult> GetTopPayingPatients([FromQuery] int limit = 100)
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        var list = await _smsService.GetTopPayingPatientsAsync(tenantId, limit);
+        return Ok(ApiResponse<List<CMS.Application.Notifications.SmsAudiencePatientDto>>.Ok(list));
+    }
+
+    [HttpPost("send-bulk")]
+    public async Task<IActionResult> SendBulkSms([FromBody] CMS.Application.Notifications.SendBulkSmsDto dto)
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        try
+        {
+            var result = await _smsService.SendBulkSmsAsync(tenantId, dto);
+            return Ok(ApiResponse<CMS.Application.Notifications.BulkSmsResultDto>.Ok(result));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ApiResponse<object>.Fail(ex.Message));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<object>.Fail(ex.Message));
+        }
     }
 
     [HttpGet("logs")]
-    public async Task<IActionResult> GetSmsLogs([FromQuery] int limit = 50)
+    public async Task<IActionResult> GetSmsLogs([FromQuery] int limit = 50, [FromQuery] int? patientId = null)
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
-        var logs = await _smsService.GetSmsLogsAsync(tenantId, limit);
+        var logs = await _smsService.GetSmsLogsAsync(tenantId, limit, patientId);
         return Ok(ApiResponse<List<SmsLogItemDto>>.Ok(logs));
+    }
+
+    [HttpGet("logs/paged")]
+    public async Task<IActionResult> GetPagedSmsLogs(
+        [FromQuery] string? q = null,
+        [FromQuery] DateTime? date = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 15)
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        int effectivePage = Math.Max(1, page);
+        int effectiveSize = Math.Clamp(pageSize, 1, 100);
+        var (items, total) = await _smsService.GetPagedSmsLogsAsync(tenantId, q, date, effectivePage, effectiveSize);
+        int totalPages = Math.Max(1, (int)Math.Ceiling((double)total / effectiveSize));
+        return Ok(ApiResponse<object>.Ok(new
+        {
+            Items = items,
+            Total = total,
+            Page = effectivePage,
+            PageSize = effectiveSize,
+            TotalPages = totalPages
+        }));
     }
 
     [HttpPost("trigger-appointment-reminder/{appointmentId}")]
     public async Task<IActionResult> TriggerAppointmentReminder(int appointmentId)
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
-        bool ok = await _smsService.TriggerAppointmentReminderAsync(tenantId, appointmentId);
-        return Ok(ApiResponse<bool>.Ok(ok));
+        try
+        {
+            bool ok = await _smsService.TriggerAppointmentReminderAsync(tenantId, appointmentId);
+            return Ok(ApiResponse<bool>.Ok(ok));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<object>.Fail(ex.Message));
+        }
+    }
+
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+    [HttpPost("callback")]
+    public async Task<IActionResult> AfroMessageCallbackPost([FromBody] System.Text.Json.JsonElement payload)
+    {
+        string? messageId = null;
+        string? status = null;
+        if (payload.ValueKind == System.Text.Json.JsonValueKind.Object)
+        {
+            if (payload.TryGetProperty("message_id", out var m)) messageId = m.GetString();
+            else if (payload.TryGetProperty("id", out var idEl)) messageId = idEl.ToString();
+            if (payload.TryGetProperty("status", out var s)) status = s.GetString();
+        }
+        bool updated = await _smsService.HandleCallbackAsync(messageId, status);
+        return Ok(new { received = true, updated });
+    }
+
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+    [HttpGet("callback")]
+    public async Task<IActionResult> AfroMessageCallbackGet([FromQuery] string? message_id, [FromQuery] string? status)
+    {
+        bool updated = await _smsService.HandleCallbackAsync(message_id, status);
+        return Ok(new { received = true, updated });
     }
 }
 

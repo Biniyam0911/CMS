@@ -2,10 +2,11 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Users, Search, Plus, FileText, Phone, Mail, Calendar, Activity, X,
   Stethoscope, Camera, ShieldCheck, Copy, Loader2, ChevronLeft, ChevronRight,
-  MapPin, CreditCard, User, Building, Hash, Edit3, Globe, ShoppingCart
+  MapPin, CreditCard, User, Building, Hash, Edit3, Globe, ShoppingCart, MessageSquare
 } from 'lucide-react';
 import { api, logAudit } from '../../api/apiClient';
 import ClinicalOrderModal from '../../components/ClinicalOrderModal';
+import SendSmsModal from './SendSmsModal';
 
 interface PatientsPageProps {
   onSelectEmrPatient?: (patientId: number) => void;
@@ -15,6 +16,7 @@ export default function PatientsPage({ onSelectEmrPatient }: PatientsPageProps) 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<any>(null);
   const [orderModalPatient, setOrderModalPatient] = useState<any>(null);
+  const [smsModalPatient, setSmsModalPatient] = useState<any>(null);
   const [orderSuccessToast, setOrderSuccessToast] = useState<string | null>(null);
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
@@ -365,9 +367,11 @@ export default function PatientsPage({ onSelectEmrPatient }: PatientsPageProps) 
               type="button"
               onClick={() => { setRegistryFilter('ALL'); setCurrentPage(1); fetchPatients(searchQuery, 1, pageSize, 'ALL'); }}
               style={{
-                padding: '6px 12px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 700, border: 'none', cursor: 'pointer',
-                background: registryFilter === 'ALL' ? '#0284c7' : 'transparent',
-                color: registryFilter === 'ALL' ? '#fff' : 'var(--text-secondary)'
+                padding: '5px 12px', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 600,
+                border: registryFilter === 'ALL' ? '1.5px solid #0284c7' : '1.5px solid transparent',
+                cursor: 'pointer',
+                background: registryFilter === 'ALL' ? 'rgba(2, 132, 199, 0.08)' : 'transparent',
+                color: registryFilter === 'ALL' ? '#0284c7' : 'var(--text-secondary)'
               }}
             >
               All ({patients.length})
@@ -376,10 +380,12 @@ export default function PatientsPage({ onSelectEmrPatient }: PatientsPageProps) 
               type="button"
               onClick={() => { setRegistryFilter('ONLINE'); setCurrentPage(1); fetchPatients(searchQuery, 1, pageSize, 'ONLINE'); }}
               style={{
-                padding: '6px 12px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 700, border: 'none', cursor: 'pointer',
+                padding: '5px 12px', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 600,
+                border: registryFilter === 'ONLINE' ? '1.5px solid #0284c7' : '1.5px solid transparent',
+                cursor: 'pointer',
                 display: 'flex', alignItems: 'center', gap: '4px',
-                background: registryFilter === 'ONLINE' ? '#0284c7' : 'transparent',
-                color: registryFilter === 'ONLINE' ? '#fff' : 'var(--text-secondary)'
+                background: registryFilter === 'ONLINE' ? 'rgba(2, 132, 199, 0.08)' : 'transparent',
+                color: registryFilter === 'ONLINE' ? '#0284c7' : 'var(--text-secondary)'
               }}
             >
               <Globe size={13} /> Online ({onlineCount})
@@ -388,9 +394,11 @@ export default function PatientsPage({ onSelectEmrPatient }: PatientsPageProps) 
               type="button"
               onClick={() => { setRegistryFilter('IN_CLINIC'); setCurrentPage(1); fetchPatients(searchQuery, 1, pageSize, 'IN_CLINIC'); }}
               style={{
-                padding: '6px 12px', borderRadius: '6px', fontSize: '0.78rem', fontWeight: 700, border: 'none', cursor: 'pointer',
-                background: registryFilter === 'IN_CLINIC' ? '#0284c7' : 'transparent',
-                color: registryFilter === 'IN_CLINIC' ? '#fff' : 'var(--text-secondary)'
+                padding: '5px 12px', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 600,
+                border: registryFilter === 'IN_CLINIC' ? '1.5px solid #0284c7' : '1.5px solid transparent',
+                cursor: 'pointer',
+                background: registryFilter === 'IN_CLINIC' ? 'rgba(2, 132, 199, 0.08)' : 'transparent',
+                color: registryFilter === 'IN_CLINIC' ? '#0284c7' : 'var(--text-secondary)'
               }}
             >
               In-Clinic ({inClinicCount})
@@ -402,7 +410,7 @@ export default function PatientsPage({ onSelectEmrPatient }: PatientsPageProps) 
           <button onClick={() => setShowMpiModal(true)} className="btn-secondary" style={{ flex: isMobile ? 1 : undefined, justifyContent: 'center' }}>
             <ShieldCheck size={15} /> MPI Duplicate Check
           </button>
-          <button onClick={() => openRegisterModal(true)} className="btn-secondary" style={{ flex: isMobile ? 1 : undefined, justifyContent: 'center', borderColor: '#0284c7', color: '#0284c7', fontWeight: 600 }}>
+          <button onClick={() => openRegisterModal(true)} className="btn-secondary" style={{ flex: isMobile ? 1 : undefined, justifyContent: 'center' }}>
             <Globe size={15} /> + Online Patient Registry
           </button>
           <button onClick={() => openRegisterModal(false)} className="btn-primary" style={{ flex: isMobile ? 1 : undefined, justifyContent: 'center' }}>
@@ -522,7 +530,7 @@ export default function PatientsPage({ onSelectEmrPatient }: PatientsPageProps) 
                         <button
                           onClick={() => setOrderModalPatient(p)}
                           className="btn-primary"
-                          style={{ padding: '3px 8px', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '3px', background: '#0284c7' }}
+                          style={{ padding: '3px 8px', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '3px' }}
                           title="Create Clinical Order (Lab, Procedure, etc.)"
                         >
                           <ShoppingCart size={11} /> Order
@@ -534,6 +542,14 @@ export default function PatientsPage({ onSelectEmrPatient }: PatientsPageProps) 
                           title="Edit Patient Information"
                         >
                           <Edit3 size={11} /> Edit
+                        </button>
+                        <button
+                          onClick={() => setSmsModalPatient(p)}
+                          className="btn-secondary"
+                          style={{ padding: '3px 8px', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '3px', color: '#0284c7', borderColor: '#bae6fd' }}
+                          title="Send SMS via AfroMessage"
+                        >
+                          <MessageSquare size={11} /> SMS
                         </button>
                       </div>
                     </td>
@@ -568,13 +584,10 @@ export default function PatientsPage({ onSelectEmrPatient }: PatientsPageProps) 
                   <button
                     key={pageNo}
                     onClick={() => setCurrentPage(pageNo)}
-                    className="btn-secondary"
+                    className={currentPage === pageNo ? 'btn-primary' : 'btn-secondary'}
                     style={{
                       padding: '4px 8px',
                       fontSize: '0.72rem',
-                      background: currentPage === pageNo ? '#0284c7' : undefined,
-                      color: currentPage === pageNo ? '#ffffff' : undefined,
-                      borderColor: currentPage === pageNo ? '#0284c7' : undefined,
                       fontWeight: currentPage === pageNo ? 700 : 500
                     }}
                   >
@@ -1067,6 +1080,18 @@ export default function PatientsPage({ onSelectEmrPatient }: PatientsPageProps) 
         <ClinicalOrderModal
           patient={orderModalPatient}
           onClose={() => setOrderModalPatient(null)}
+          onSuccess={(msg) => {
+            setOrderSuccessToast(msg);
+            setTimeout(() => setOrderSuccessToast(null), 5000);
+          }}
+        />
+      )}
+
+      {/* Send SMS Modal */}
+      {smsModalPatient && (
+        <SendSmsModal
+          patient={smsModalPatient}
+          onClose={() => setSmsModalPatient(null)}
           onSuccess={(msg) => {
             setOrderSuccessToast(msg);
             setTimeout(() => setOrderSuccessToast(null), 5000);

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  ListOrdered, Volume2, Monitor, CheckCircle, Play, RefreshCw,
+  ListOrdered, Volume2, VolumeX, Monitor, CheckCircle, Play, RefreshCw,
   Activity, FlaskConical, Stethoscope, Clock, ShieldAlert, Loader2,
   Tv, PhoneForwarded, XCircle, RotateCcw, User, UserCheck, Calendar
 } from 'lucide-react';
@@ -137,9 +137,15 @@ export default function QueuePage() {
     }
   }, [stationCounters, activeCounter]);
 
-  const handleCounterChange = (counterName: string) => {
-    setActiveCounter(counterName);
-    localStorage.setItem('cms_queue_active_counter', counterName);
+  // Audio Announcer State
+  const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('cms_queue_sound_enabled') !== 'false');
+
+  const toggleSound = () => {
+    setSoundEnabled(prev => {
+      const next = !prev;
+      localStorage.setItem('cms_queue_sound_enabled', String(next));
+      return next;
+    });
   };
 
   // Broadcast event across browser tabs / TV monitors
@@ -147,7 +153,7 @@ export default function QueuePage() {
     try {
       const bc = new BroadcastChannel('cms_queue_events');
       bc.postMessage({ type: actionType, ticket, timestamp: Date.now() });
-      bc.close();
+      setTimeout(() => bc.close(), 100);
     } catch {}
     localStorage.setItem('cms_queue_last_event', Date.now().toString());
   };
@@ -169,7 +175,7 @@ export default function QueuePage() {
 
       const now = new Date();
       const isToday = (d: any) => {
-        if (!d) return true;
+        if (!d) return false;
         const dt = new Date(d);
         return !isNaN(dt.getTime()) &&
           dt.getFullYear() === now.getFullYear() &&
@@ -203,37 +209,47 @@ export default function QueuePage() {
         durationMinutes: c.durationMinutes ?? c.DurationMinutes ?? 0
       })));
 
-      // 1. Process Live PatientQueues tickets
+      // 1. Process Live PatientQueues tickets (strictly today)
       const rawLive = Array.isArray(liveData) ? liveData : ((liveData as any)?.data || []);
-      const liveList: QueueItem[] = rawLive.map((q: any) => {
-        const mrnNum = extractMrnNumber(q.mrnNumber || q.MrnNumber || q.mrn || q.MRN, q.patientId || q.id);
-        const sType = q.serviceType || q.ServiceType || 'Consultation';
-        const isProc = sType.toLowerCase().includes('procedure');
-        const isLb = sType.toLowerCase().includes('lab') || sType.toLowerCase().includes('phleb');
-        return {
-          id: q.id || q.Id,
-          ticketId: q.id || q.Id,
-          mrnNumber: mrnNum,
-          mrn: q.mrn || q.MRN,
-          patientId: q.patientId || q.PatientId,
-          patientName: q.patientName || q.PatientName || `Patient #${mrnNum}`,
-          service: sType,
-          serviceCategory: isProc ? 'Procedure' : (isLb ? 'Laboratory' : 'Consultation'),
-          counter: q.counterName || q.CounterName || '-',
-          status: (q.statusId ?? q.StatusId) === 2 ? 'Called' : 'Waiting',
-          priority: q.priorityName || (q.priorityLevel === 1 ? 'Emergency' : (q.priorityLevel === 3 ? 'VIP' : 'Normal')),
-          priorityLevel: q.priorityLevel || 2,
-          assignedDoctor: q.doctorName || q.DoctorName || '-',
-          time: q.checkInTime || q.CheckInTime || '',
-          isDoctorService: !isLb,
-          isLabService: isLb
-        };
-      });
+      const liveList: QueueItem[] = rawLive
+        .filter((q: any) => isToday(q.checkInTime || q.CheckInTime || q.callTime || q.CallTime))
+        .filter((q: any) => {
+          const st = q.statusId ?? q.StatusId;
+          return st === 1 || st === 2 || st === 3;
+        })
+        .map((q: any) => {
+          const mrnNum = extractMrnNumber(q.mrnNumber || q.MrnNumber || q.mrn || q.MRN, q.patientId || q.id);
+          const sType = q.serviceType || q.ServiceType || 'Consultation';
+          const isProc = sType.toLowerCase().includes('procedure');
+          const isLb = sType.toLowerCase().includes('lab') || sType.toLowerCase().includes('phleb');
+          return {
+            id: q.id || q.Id,
+            ticketId: q.id || q.Id,
+            mrnNumber: mrnNum,
+            mrn: q.mrn || q.MRN,
+            patientId: q.patientId || q.PatientId,
+            patientName: q.patientName || q.PatientName || `Patient #${mrnNum}`,
+            service: sType,
+            serviceCategory: isProc ? 'Procedure' : (isLb ? 'Laboratory' : 'Consultation'),
+            counter: q.counterName || q.CounterName || '-',
+            status: (q.statusId ?? q.StatusId) === 2 ? 'Called' : 'Waiting',
+            priority: q.priorityName || (q.priorityLevel === 1 ? 'Emergency' : (q.priorityLevel === 3 ? 'VIP' : 'Normal')),
+            priorityLevel: q.priorityLevel || 2,
+            assignedDoctor: q.doctorName || q.DoctorName || '-',
+            time: q.checkInTime || q.CheckInTime || '',
+            isDoctorService: !isLb,
+            isLabService: isLb
+          };
+        });
 
-      // 2. Process Triage Queue (Doctor Consultation)
+      // 2. Process Triage Queue (Doctor Consultation, strictly active)
       const rawTriage = Array.isArray(triageData) ? triageData : (triageData?.data || []);
       const triageList: QueueItem[] = rawTriage
-        .filter((t: any) => isToday(t.triagedAt || t.createdAt))
+        .filter((t: any) => isToday(t.triagedAt || t.createdAt || t.updatedAt || t.UpdatedAt))
+        .filter((t: any) => {
+          const st = String(t.status || t.Status || '').toLowerCase();
+          return st !== 'completed' && st !== 'cancelled' && st !== 'discharged';
+        })
         .map((t: any, idx: number) => {
           const mrnNum = extractMrnNumber(t.mrn || t.MRN, t.patientId || t.id);
           const tid = t.id || t.Id || t.triageId || t.TriageId || mrnNum;
@@ -262,10 +278,14 @@ export default function QueuePage() {
           };
         });
 
-      // 3. Process Procedure Queue (Merged Doctor)
+      // 3. Process Procedure Queue (Merged Doctor, strictly active)
       const rawProc = Array.isArray(procData) ? procData : (procData?.data || []);
       const procList: QueueItem[] = rawProc
         .filter((p: any) => isToday(p.createdAt || p.orderedAt))
+        .filter((p: any) => {
+          const st = String(p.status || p.Status || '').toLowerCase();
+          return st !== 'completed' && st !== 'cancelled';
+        })
         .map((p: any, idx: number) => {
           const mrnNum = extractMrnNumber(p.mrn || p.MRN, p.patientId || p.id);
           const pid = p.id || p.Id || p.orderId || p.OrderId || mrnNum;
@@ -289,13 +309,21 @@ export default function QueuePage() {
           };
         });
 
-      // 4. Process Lab Queue (Phlebotomy & Results)
+      // 4. Process Lab Queue (Phlebotomy & Results, strictly active only)
       const rawLab = Array.isArray(labData) ? labData : (labData?.data || []);
       const labList: QueueItem[] = rawLab
-        .filter((l: any) => isToday(l.orderedAt || l.createdAt))
+        .filter((l: any) => isToday(l.orderedAt || l.createdAt || l.orderDate || l.OrderDate))
+        .filter((l: any) => {
+          const st = String(l.status || l.statusName || l.Status || l.StatusName || '').toLowerCase();
+          const itemStatus = Number(l.itemStatus ?? l.ItemStatus ?? 0);
+          if (st === 'completed' || st === 'cancelled' || st === 'verified' || st === 'archived' || st === 'approved') return false;
+          if (itemStatus === 5 || itemStatus === 6) return false;
+          return true;
+        })
         .map((l: any, idx: number) => {
           const mrnNum = extractMrnNumber(l.mrn || l.MRN, l.patientId || l.id);
-          const isResultReady = l.itemStatus === 4 || l.itemStatus === 5 || l.status === 'Completed' || l.status === 'Approved';
+          const itemStatus = Number(l.itemStatus ?? l.ItemStatus ?? 0);
+          const isResultReady = itemStatus === 4 || l.status === 'Resulted';
           const lid = l.id || l.Id || l.orderId || l.OrderId || l.orderItemId || l.OrderItemId || mrnNum;
           return {
             id: lid ? `lab-${lid}-${idx}` : `lab-row-${idx}`,
@@ -317,10 +345,21 @@ export default function QueuePage() {
           };
         });
 
-      // Find if any ticket is currently Called
-      const activeCalledTicket = liveList.find(t => t.status === 'Called');
+      // Set of completed MRNs to prevent serviced patients from reappearing in active queue
+      const completedMrns = new Set<string>(
+        rawComp.map((c: any) => extractMrnNumber(c.mrnNumber || c.MrnNumber || c.mrn || c.MRN, c.patientId || c.id))
+      );
+
+      // Find active called ticket scoped to current active counter (or any counter if viewing 'all')
+      const activeCalledTicket = liveList.find(t =>
+        t.status === 'Called' && (t.counter === activeCounter || t.counter === '-' || activeStation === 'all')
+      );
+
       if (activeCalledTicket) {
         setCurrentCalled(activeCalledTicket);
+      } else {
+        // Clear stale called state if no called ticket exists for this station:
+        setCurrentCalled(null);
       }
 
       // Deduplicate waiting list across streams
@@ -328,12 +367,18 @@ export default function QueuePage() {
       if (activeCalledTicket) seenMrns.add(activeCalledTicket.mrnNumber);
 
       const combinedWaiting: QueueItem[] = [];
-      [
-        ...liveList.filter(t => t.status === 'Waiting'),
-        ...procList,
-        ...triageList,
-        ...labList
-      ].forEach(item => {
+
+      // 1. Live queued patients (precedence):
+      liveList.filter(t => t.status === 'Waiting').forEach(item => {
+        if (!seenMrns.has(item.mrnNumber)) {
+          seenMrns.add(item.mrnNumber);
+          combinedWaiting.push(item);
+        }
+      });
+
+      // 2. Auxiliary streams (exclude completed patients so they do NOT reappear):
+      [...procList, ...triageList, ...labList].forEach(item => {
+        if (completedMrns.has(item.mrnNumber)) return;
         if (!seenMrns.has(item.mrnNumber)) {
           seenMrns.add(item.mrnNumber);
           combinedWaiting.push(item);
@@ -354,7 +399,14 @@ export default function QueuePage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeCounter, activeStation]);
+
+  const handleCounterChange = (counterName: string) => {
+    setActiveCounter(counterName);
+    setCurrentCalled(null);
+    localStorage.setItem('cms_queue_active_counter', counterName);
+    fetchAllQueues();
+  };
 
   useEffect(() => {
     fetchAllQueues();
@@ -431,6 +483,11 @@ export default function QueuePage() {
     }
   };
 
+  // Helper to resolve ticketId for actions with reliable fallback
+  const resolveActionTicketId = async (t: QueueItem): Promise<number | undefined> => {
+    return t.ticketId || (currentCalled?.mrnNumber === t.mrnNumber ? currentCalled.ticketId : undefined) || await ensureQueueTicket(t);
+  };
+
   // ACTION: CALL SPECIFIC TICKET
   const handleCallTicket = async (ticket: QueueItem) => {
     try {
@@ -442,8 +499,13 @@ export default function QueuePage() {
         counter: activeCounter
       };
 
-      // 1. Set current called state for immediate UI response (Announcement is played on TV Display)
+      // 1. Set current called state for immediate UI response
       setCurrentCalled(updatedTicket);
+
+      // 2. Play audio announcement if sound enabled
+      if (soundEnabled) {
+        playTicketChimeAndSpeech(updatedTicket.mrnNumber, activeCounter, updatedTicket.patientName);
+      }
 
       // 3. Save to localStorage for instant cross-tab TV display sync
       const calledPayload = {
@@ -496,8 +558,14 @@ export default function QueuePage() {
         counter: activeCounter
       };
 
-      // 1. Set current called state for immediate UI response (Announcement is played on TV Display)
+      // 1. Set current called state for immediate UI response
       setCurrentCalled(updatedTicket);
+
+      // 2. Play audio announcement if sound enabled
+      if (soundEnabled) {
+        playTicketChimeAndSpeech(updatedTicket.mrnNumber, activeCounter, updatedTicket.patientName);
+      }
+
       localStorage.setItem('cms_queue_current_called', JSON.stringify({
         mrnNumber: updatedTicket.mrnNumber,
         patientName: updatedTicket.patientName,
@@ -511,12 +579,13 @@ export default function QueuePage() {
       // 3. Broadcast recall
       broadcastQueueEvent('RECALL_PATIENT', updatedTicket);
 
-      // 4. Backend sync
-      if (ticket.ticketId) {
+      // 4. Backend sync with resolved ticket ID
+      const targetTicketId = await resolveActionTicketId(ticket);
+      if (targetTicketId) {
         const staffId = currentUser?.id || 1;
         const counterId = counters.find(c => c.name === activeCounter)?.id || 1;
         await api.post('/queue/recall', {
-          ticketId: ticket.ticketId,
+          ticketId: targetTicketId,
           counterId: counterId,
           staffId: staffId
         }).catch(() => {});
@@ -534,9 +603,10 @@ export default function QueuePage() {
       setActionLoading(true);
       const staffId = currentUser?.id || 1;
 
-      if (ticket.ticketId) {
+      const targetTicketId = await resolveActionTicketId(ticket);
+      if (targetTicketId) {
         await api.post('/queue/complete', {
-          ticketId: ticket.ticketId,
+          ticketId: targetTicketId,
           staffId: staffId
         }).catch(() => {});
       }
@@ -564,9 +634,10 @@ export default function QueuePage() {
       setActionLoading(true);
       const staffId = currentUser?.id || 1;
 
-      if (ticket.ticketId) {
+      const targetTicketId = await resolveActionTicketId(ticket);
+      if (targetTicketId) {
         await api.post('/queue/cancel', {
-          ticketId: ticket.ticketId,
+          ticketId: targetTicketId,
           staffId: staffId,
           reason: 'No-Show / Cancelled at station'
         }).catch(() => {});
@@ -603,15 +674,18 @@ export default function QueuePage() {
       <div style={{
         padding: '24px 28px',
         borderRadius: '16px',
-        background: 'linear-gradient(135deg, rgba(0, 113, 227, 0.08), rgba(52, 199, 89, 0.08))',
-        border: '1px solid rgba(0, 113, 227, 0.22)',
+        background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.90) 0%, rgba(240, 249, 255, 0.78) 50%, rgba(236, 253, 245, 0.70) 100%)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)',
+        border: '1px solid rgba(186, 230, 253, 0.85)',
         marginBottom: '20px',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
         flexWrap: 'wrap',
         gap: '20px',
-        boxShadow: '0 4px 24px rgba(0, 0, 0, 0.04)'
+        boxShadow: '0 8px 32px 0 rgba(2, 132, 199, 0.12), 0 2px 6px 0 rgba(56, 189, 248, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.9)',
+        fontFamily: 'var(--font-family)'
       }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
@@ -619,8 +693,9 @@ export default function QueuePage() {
               CURRENTLY CALLING PATIENT
             </span>
             <span style={{
-              fontSize: '0.7rem', padding: '2px 8px', borderRadius: 12,
-              background: 'rgba(0,113,227,0.12)', color: '#0071e3', fontWeight: 700
+              fontSize: '0.72rem', padding: '3px 10px', borderRadius: '9999px',
+              background: 'rgba(2, 132, 199, 0.08)', border: '1px solid rgba(186, 230, 253, 0.8)',
+              color: '#0284c7', fontWeight: 700
             }}>
               Station: {activeCounter}
             </span>
@@ -631,7 +706,8 @@ export default function QueuePage() {
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 14 }}>
                 <span style={{
                   fontSize: 'clamp(2.4rem, 5vw, 3.6rem)', fontWeight: 900,
-                  fontFamily: 'monospace', color: 'var(--text-main)', lineHeight: 1.1
+                  fontFamily: "'Urbanist', monospace", fontVariantNumeric: 'tabular-nums',
+                  color: 'var(--text-main)', lineHeight: 1.1
                 }}>
                   #{currentCalled.mrnNumber}
                 </span>
@@ -652,7 +728,7 @@ export default function QueuePage() {
           )}
         </div>
 
-        {/* Top Controls: Next, Launch TV, Refresh */}
+        {/* Top Controls: Next, Launch TV, Audio Toggle, Refresh */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           {/* NEXT BUTTON */}
           <button
@@ -660,14 +736,18 @@ export default function QueuePage() {
             disabled={stationWaitingList.length === 0 || actionLoading}
             className="btn-primary"
             style={{
-              padding: '11px 20px', borderRadius: '12px', fontSize: '0.92rem',
+              padding: '10px 20px', borderRadius: '10px', fontSize: '0.92rem',
               fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7,
-              background: '#0071e3', borderColor: '#0071e3',
-              opacity: stationWaitingList.length === 0 ? 0.6 : 1
+              background: 'rgba(2, 132, 199, 0.08)',
+              border: '1.5px dotted #38bdf8',
+              color: '#0284c7',
+              boxShadow: '0 0 0 1px rgba(186, 230, 253, 0.7), 0 2px 8px rgba(2, 132, 199, 0.12)',
+              opacity: stationWaitingList.length === 0 ? 0.6 : 1,
+              cursor: stationWaitingList.length === 0 ? 'not-allowed' : 'pointer'
             }}
             title="Call next waiting patient in line"
           >
-            <Play size={16} fill="#fff" />
+            <Play size={16} fill="#0284c7" color="#0284c7" />
             <span>Next Patient ({stationWaitingList.length})</span>
           </button>
 
@@ -675,22 +755,53 @@ export default function QueuePage() {
           <button
             onClick={() => setTvMode(true)}
             style={{
-              padding: '11px 18px', borderRadius: '12px', fontSize: '0.88rem',
+              padding: '10px 18px', borderRadius: '10px', fontSize: '0.88rem',
               fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7,
-              background: 'linear-gradient(135deg, #022018, #064030)',
-              color: '#34d399', border: '1px solid #10b981', cursor: 'pointer',
-              boxShadow: '0 4px 14px rgba(6, 64, 48, 0.3)'
+              background: 'rgba(16, 185, 129, 0.08)',
+              color: '#059669', border: '1.5px dotted #34d399', cursor: 'pointer',
+              boxShadow: '0 0 0 1px rgba(167, 243, 208, 0.6), 0 2px 8px rgba(16, 185, 129, 0.1)'
             }}
             title="Launch full-screen waiting room TV display"
           >
-            <Tv size={16} color="#34d399" /> TV Display (Hospital Green)
+            <Tv size={16} color="#059669" /> TV Display
+          </button>
+
+          {/* AUDIO ANNOUNCE TOGGLE */}
+          <button
+            onClick={toggleSound}
+            className="btn-secondary"
+            style={{
+              padding: '10px 14px',
+              borderRadius: '10px',
+              fontSize: '0.88rem',
+              fontWeight: 600,
+              border: '1.5px dotted #93c5fd',
+              background: soundEnabled ? 'rgba(2, 132, 199, 0.08)' : 'transparent',
+              color: soundEnabled ? '#0284c7' : 'var(--text-muted)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              cursor: 'pointer'
+            }}
+            title={soundEnabled ? 'Audio Chime Enabled — Click to Mute' : 'Audio Chime Muted — Click to Enable'}
+          >
+            {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+            <span>{soundEnabled ? 'Audio On' : 'Audio Muted'}</span>
           </button>
 
           {/* REFRESH BUTTON */}
           <button
             onClick={fetchAllQueues}
             className="btn-secondary"
-            style={{ padding: '11px 13px', borderRadius: '12px' }}
+            style={{
+              padding: '10px 13px',
+              borderRadius: '10px',
+              border: '1.5px dotted #93c5fd',
+              background: 'transparent',
+              display: 'flex',
+              alignItems: 'center',
+              cursor: 'pointer'
+            }}
             title="Refresh Queue"
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
@@ -702,7 +813,9 @@ export default function QueuePage() {
       <div className="glass-panel" style={{
         padding: '16px 20px', marginBottom: '20px', display: 'flex',
         justifyContent: 'space-between', alignItems: isMobile ? 'flex-start' : 'center',
-        flexWrap: 'wrap', gap: '14px', flexDirection: isMobile ? 'column' : 'row'
+        flexWrap: 'wrap', gap: '14px', flexDirection: isMobile ? 'column' : 'row',
+        backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
+        boxShadow: '0 4px 20px rgba(2, 132, 199, 0.06)'
       }}>
         {/* Left: Active Station Room Selector */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
@@ -714,8 +827,8 @@ export default function QueuePage() {
               value={activeCounter}
               onChange={e => handleCounterChange(e.target.value)}
               style={{
-                minWidth: '220px', padding: '8px 12px', borderRadius: '8px',
-                border: '1px solid var(--border-color)', fontWeight: 600, fontSize: '0.85rem'
+                minWidth: '220px', padding: '8px 12px', borderRadius: '10px',
+                border: '1.5px dotted #93c5fd', fontWeight: 600, fontSize: '0.85rem'
               }}
             >
               {stationCounters.map((name, idx) => (
@@ -725,18 +838,27 @@ export default function QueuePage() {
           </div>
 
           {/* Station Switcher Tabs (Permission Protected) */}
-          <div style={{ display: 'flex', gap: '6px', background: 'var(--bg-main)', padding: '4px', borderRadius: '10px', border: '1px solid var(--border-color)' }}>
+          <div style={{
+            display: 'flex',
+            gap: '6px',
+            background: 'rgba(2, 132, 199, 0.04)',
+            padding: '4px',
+            borderRadius: '12px',
+            border: '1px solid rgba(212, 229, 240, 0.8)'
+          }}>
             {(isDoctor || isAdmin) && (
               <button
                 onClick={() => setActiveStation('doctor')}
                 style={{
-                  padding: '6px 14px', borderRadius: '7px', fontSize: '0.8rem', fontWeight: 700,
-                  border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
-                  background: activeStation === 'doctor' ? '#0071e3' : 'transparent',
-                  color: activeStation === 'doctor' ? '#fff' : 'var(--text-secondary)'
+                  padding: '7px 14px', borderRadius: '10px', fontSize: '0.8rem', fontWeight: 700,
+                  cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
+                  background: activeStation === 'doctor' ? 'rgba(2, 132, 199, 0.12)' : 'transparent',
+                  border: activeStation === 'doctor' ? '1.5px dotted #0284c7' : '1.5px dotted transparent',
+                  color: activeStation === 'doctor' ? '#0284c7' : 'var(--text-secondary)',
+                  boxShadow: activeStation === 'doctor' ? '0 0 10px rgba(56, 189, 248, 0.25)' : 'none'
                 }}
               >
-                <Stethoscope size={14} /> Doctor Station (Consultation &amp; Procedure)
+                <Stethoscope size={14} color={activeStation === 'doctor' ? '#0284c7' : 'currentColor'} /> Doctor Station (Consultation &amp; Procedure)
               </button>
             )}
 
@@ -744,13 +866,15 @@ export default function QueuePage() {
               <button
                 onClick={() => setActiveStation('lab')}
                 style={{
-                  padding: '6px 14px', borderRadius: '7px', fontSize: '0.8rem', fontWeight: 700,
-                  border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
-                  background: activeStation === 'lab' ? '#af52de' : 'transparent',
-                  color: activeStation === 'lab' ? '#fff' : 'var(--text-secondary)'
+                  padding: '7px 14px', borderRadius: '10px', fontSize: '0.8rem', fontWeight: 700,
+                  cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
+                  background: activeStation === 'lab' ? 'rgba(175, 82, 222, 0.12)' : 'transparent',
+                  border: activeStation === 'lab' ? '1.5px dotted #af52de' : '1.5px dotted transparent',
+                  color: activeStation === 'lab' ? '#af52de' : 'var(--text-secondary)',
+                  boxShadow: activeStation === 'lab' ? '0 0 10px rgba(175, 82, 222, 0.25)' : 'none'
                 }}
               >
-                <FlaskConical size={14} /> Laboratory Station (Phlebotomy &amp; Results)
+                <FlaskConical size={14} color={activeStation === 'lab' ? '#af52de' : 'currentColor'} /> Laboratory Station (Phlebotomy &amp; Results)
               </button>
             )}
 
@@ -758,13 +882,15 @@ export default function QueuePage() {
               <button
                 onClick={() => setActiveStation('all')}
                 style={{
-                  padding: '6px 14px', borderRadius: '7px', fontSize: '0.8rem', fontWeight: 700,
-                  border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
-                  background: activeStation === 'all' ? '#334155' : 'transparent',
-                  color: activeStation === 'all' ? '#fff' : 'var(--text-secondary)'
+                  padding: '7px 14px', borderRadius: '10px', fontSize: '0.8rem', fontWeight: 700,
+                  cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6,
+                  background: activeStation === 'all' ? 'rgba(51, 65, 85, 0.12)' : 'transparent',
+                  border: activeStation === 'all' ? '1.5px dotted #64748b' : '1.5px dotted transparent',
+                  color: activeStation === 'all' ? '#334155' : 'var(--text-secondary)',
+                  boxShadow: activeStation === 'all' ? '0 0 10px rgba(100, 116, 139, 0.25)' : 'none'
                 }}
               >
-                <ListOrdered size={14} /> All Stations ({activeWaitingList.length})
+                <ListOrdered size={14} color={activeStation === 'all' ? '#334155' : 'currentColor'} /> All Stations ({activeWaitingList.length})
               </button>
             )}
           </div>
@@ -775,14 +901,14 @@ export default function QueuePage() {
           <button
             onClick={() => setActiveViewTab('active')}
             className={activeViewTab === 'active' ? 'btn-primary' : 'btn-secondary'}
-            style={{ fontSize: '0.82rem', padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 6 }}
+            style={{ fontSize: '0.82rem', padding: '8px 16px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <Clock size={15} /> Active Waiting Queue ({stationWaitingList.length})
           </button>
           <button
             onClick={() => setActiveViewTab('completed')}
             className={activeViewTab === 'completed' ? 'btn-primary' : 'btn-secondary'}
-            style={{ fontSize: '0.82rem', padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 6 }}
+            style={{ fontSize: '0.82rem', padding: '8px 16px', borderRadius: '10px', display: 'flex', alignItems: 'center', gap: 6 }}
           >
             <CheckCircle size={15} /> Completed Calls Tab ({completedTickets.length})
           </button>
@@ -793,7 +919,7 @@ export default function QueuePage() {
       {/* VIEW 1: ACTIVE WAITING QUEUE TABLE                       */}
       {/* ======================================================== */}
       {activeViewTab === 'active' && (
-        <div className="glass-panel" style={{ padding: '24px' }}>
+        <div className="glass-panel" style={{ padding: '24px', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
             <div>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -836,13 +962,14 @@ export default function QueuePage() {
                     const isCurrentlyCalled = currentCalled?.mrnNumber === item.mrnNumber;
                     return (
                     <tr key={item.id ? `q-${item.id}-${idx}` : `q-row-${idx}`} style={{
-                      background: isCurrentlyCalled ? 'rgba(0,113,227,0.06)' : idx === 0 ? 'rgba(0,113,227,0.02)' : undefined,
-                      border: isCurrentlyCalled ? '1px solid rgba(0,113,227,0.3)' : undefined
+                      background: isCurrentlyCalled ? 'rgba(2,132,199,0.06)' : idx === 0 ? 'rgba(2,132,199,0.02)' : undefined,
+                      border: isCurrentlyCalled ? '1px solid rgba(2,132,199,0.3)' : undefined
                     }}>
                       <td>
                         <span style={{
-                          fontFamily: 'monospace', fontWeight: 900, fontSize: '1.05rem',
-                          color: '#0071e3', letterSpacing: '0.04em'
+                          fontFamily: "'Urbanist', monospace", fontVariantNumeric: 'tabular-nums',
+                          fontWeight: 900, fontSize: '1.05rem',
+                          color: '#0284c7', letterSpacing: '0.04em'
                         }}>
                           #{item.mrnNumber}
                         </span>
@@ -851,7 +978,7 @@ export default function QueuePage() {
                       <td style={{ fontSize: '0.85rem' }}>{item.service}</td>
                       <td>
                         <span style={{
-                          padding: '3px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 700,
+                          padding: '3px 10px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 700,
                           background: item.serviceCategory === 'Procedure' ? 'rgba(6,182,212,0.12)' :
                                      item.serviceCategory === 'Laboratory' ? 'rgba(175,82,222,0.12)' : 'rgba(0,113,227,0.12)',
                           color: item.serviceCategory === 'Procedure' ? '#0891b2' :
@@ -874,17 +1001,20 @@ export default function QueuePage() {
                           <button
                             onClick={() => handleCallTicket(item)}
                             disabled={actionLoading}
-                            className={isCurrentlyCalled ? "btn-secondary" : "btn-primary"}
+                            className="btn-primary"
                             style={{
-                              padding: '5px 11px', fontSize: '0.74rem', borderRadius: 7,
+                              padding: '5px 12px', fontSize: '0.74rem', borderRadius: '10px',
                               display: 'inline-flex', alignItems: 'center', gap: 4,
-                              background: isCurrentlyCalled ? '#0284c7' : undefined,
-                              color: isCurrentlyCalled ? '#fff' : undefined,
-                              fontWeight: 700
+                              background: isCurrentlyCalled ? 'rgba(2, 132, 199, 0.14)' : 'transparent',
+                              border: isCurrentlyCalled ? '1.5px dotted #0284c7' : '1.5px dotted #38bdf8',
+                              color: '#0284c7',
+                              fontWeight: 700,
+                              boxShadow: isCurrentlyCalled ? '0 0 10px rgba(2, 132, 199, 0.25)' : 'none',
+                              cursor: 'pointer'
                             }}
                             title={`Call patient #${item.mrnNumber} to ${activeCounter}`}
                           >
-                            <Play size={11} fill="currentColor" /> {isCurrentlyCalled ? `Calling #${item.mrnNumber}` : `Call #${item.mrnNumber}`}
+                            <Play size={11} fill="#0284c7" color="#0284c7" /> {isCurrentlyCalled ? `Calling #${item.mrnNumber}` : `Call #${item.mrnNumber}`}
                           </button>
 
                           {/* 2. RECALL BUTTON */}
@@ -893,10 +1023,12 @@ export default function QueuePage() {
                             disabled={actionLoading}
                             className="btn-secondary"
                             style={{
-                              padding: '5px 9px', fontSize: '0.74rem', borderRadius: 7,
+                              padding: '5px 10px', fontSize: '0.74rem', borderRadius: '10px',
                               display: 'inline-flex', alignItems: 'center', gap: 4,
-                              color: '#0284c7', borderColor: 'rgba(2, 132, 199, 0.4)',
-                              fontWeight: 600
+                              color: '#0284c7', background: 'transparent',
+                              border: '1.5px dotted #38bdf8',
+                              fontWeight: 600,
+                              cursor: 'pointer'
                             }}
                             title={`Re-announce patient #${item.mrnNumber}`}
                           >
@@ -909,10 +1041,12 @@ export default function QueuePage() {
                             disabled={actionLoading}
                             className="btn-secondary"
                             style={{
-                              padding: '5px 9px', fontSize: '0.74rem', borderRadius: 7,
+                              padding: '5px 10px', fontSize: '0.74rem', borderRadius: '10px',
                               display: 'inline-flex', alignItems: 'center', gap: 4,
-                              color: '#16a34a', borderColor: '#86efac',
-                              fontWeight: 600
+                              color: '#16a34a', background: 'transparent',
+                              border: '1.5px dotted #4ade80',
+                              fontWeight: 600,
+                              cursor: 'pointer'
                             }}
                             title={`Mark patient #${item.mrnNumber} call completed`}
                           >
@@ -925,10 +1059,12 @@ export default function QueuePage() {
                             disabled={actionLoading}
                             className="btn-secondary"
                             style={{
-                              padding: '5px 9px', fontSize: '0.74rem', borderRadius: 7,
+                              padding: '5px 10px', fontSize: '0.74rem', borderRadius: '10px',
                               display: 'inline-flex', alignItems: 'center', gap: 4,
-                              color: '#dc2626', borderColor: '#fca5a5',
-                              fontWeight: 600
+                              color: '#dc2626', background: 'transparent',
+                              border: '1.5px dotted #f87171',
+                              fontWeight: 600,
+                              cursor: 'pointer'
                             }}
                             title={`Cancel or mark No-Show for patient #${item.mrnNumber}`}
                           >
@@ -950,7 +1086,7 @@ export default function QueuePage() {
       {/* VIEW 2: COMPLETED CALLS TAB                              */}
       {/* ======================================================== */}
       {activeViewTab === 'completed' && (
-        <div className="glass-panel" style={{ padding: '24px' }}>
+        <div className="glass-panel" style={{ padding: '24px', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
             <div>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -963,7 +1099,7 @@ export default function QueuePage() {
             <button
               onClick={fetchAllQueues}
               className="btn-secondary"
-              style={{ fontSize: '0.78rem', padding: '6px 12px' }}
+              style={{ fontSize: '0.78rem', padding: '6px 12px', borderRadius: '10px', border: '1.5px dotted #93c5fd' }}
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh Log
             </button>
@@ -994,7 +1130,10 @@ export default function QueuePage() {
                   completedTickets.map((c, idx) => (
                     <tr key={idx}>
                       <td>
-                        <span style={{ fontFamily: 'monospace', fontWeight: 900, color: '#16a34a', fontSize: '1rem' }}>
+                        <span style={{
+                          fontFamily: "'Urbanist', monospace", fontVariantNumeric: 'tabular-nums',
+                          fontWeight: 900, color: '#16a34a', fontSize: '1rem'
+                        }}>
                           #{c.mrnNumber}
                         </span>
                       </td>
@@ -1002,8 +1141,9 @@ export default function QueuePage() {
                       <td style={{ fontSize: '0.85rem' }}>{c.serviceType}</td>
                       <td>
                         <span style={{
-                          padding: '3px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600,
-                          background: 'rgba(0,0,0,0.04)', border: '1px solid var(--border-color)'
+                          padding: '3px 10px', borderRadius: '9999px', fontSize: '0.72rem', fontWeight: 600,
+                          background: 'rgba(2, 132, 199, 0.06)', border: '1px solid rgba(186, 230, 253, 0.6)',
+                          color: '#0284c7'
                         }}>
                           {c.counterName}
                         </span>
@@ -1017,7 +1157,7 @@ export default function QueuePage() {
                       </td>
                       <td>
                         <span style={{
-                          fontSize: '0.75rem', fontWeight: 700, padding: '2px 8px', borderRadius: '12px',
+                          fontSize: '0.75rem', fontWeight: 700, padding: '2px 8px', borderRadius: '9999px',
                           background: (c.durationMinutes || 0) > 30 ? 'rgba(239,68,68,0.12)' : 'rgba(34,197,94,0.12)',
                           color: (c.durationMinutes || 0) > 30 ? '#dc2626' : '#16a34a'
                         }}>

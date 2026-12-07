@@ -3,6 +3,7 @@ using CMS.Application.Laboratory;
 using CMS.Application.Notifications;
 using CMS.Application.Pharmacy;
 using CMS.Shared.DTOs;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
@@ -70,7 +71,8 @@ public class PharmacyController : ControllerBase
     [HttpPost("dispense")]
     public async Task<IActionResult> Dispense([FromBody] DispenseDrugDto dto)
     {
-        await _pharmacyService.DispenseDrugAsync(dto);
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        await _pharmacyService.DispenseDrugAsync(dto, tenantId);
         return Ok(ApiResponse<string>.Ok("Drug dispensed successfully."));
     }
 }
@@ -215,7 +217,8 @@ public class NotificationsController : ControllerBase
     public async Task<IActionResult> GetNotifications([FromQuery] int? userId = null, [FromQuery] string? role = null)
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
-        var list = await _notificationService.GetNotificationsAsync(tenantId, userId, role);
+        int? resolvedUserId = userId ?? (HttpContext.Items["UserId"] is int uid && uid > 0 ? uid : null);
+        var list = await _notificationService.GetNotificationsAsync(tenantId, resolvedUserId, role);
         return Ok(ApiResponse<List<NotificationItemDto>>.Ok(list));
     }
 
@@ -230,7 +233,8 @@ public class NotificationsController : ControllerBase
     public async Task<IActionResult> MarkAllAsRead([FromQuery] int? userId = null)
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
-        bool success = await _notificationService.MarkAllAsReadAsync(tenantId, userId);
+        int? resolvedUserId = userId ?? (HttpContext.Items["UserId"] is int uid && uid > 0 ? uid : null);
+        bool success = await _notificationService.MarkAllAsReadAsync(tenantId, resolvedUserId);
         return Ok(ApiResponse<bool>.Ok(success));
     }
 
@@ -251,8 +255,12 @@ public class NotificationsController : ControllerBase
     }
 
     [HttpPost("rules")]
+    [Authorize(Roles = "SuperAdmin,Admin")]
     public async Task<IActionResult> SaveRules([FromBody] UpdateSettingDto dto)
     {
+        if (dto == null || string.IsNullOrWhiteSpace(dto.SettingValue))
+            return BadRequest(ApiResponse<bool>.Fail("Setting value is required."));
+
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         bool success = await _notificationService.SaveRoleNotificationRulesAsync(tenantId, dto.SettingValue);
         return Ok(ApiResponse<bool>.Ok(success));

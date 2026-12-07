@@ -274,11 +274,19 @@ public class PatientsController : ControllerBase
 {
     private readonly IDbConnectionFactory _dbFactory;
     private readonly ICacheService _cache;
+    private readonly CMS.Application.Notifications.SmsGatewayService _smsService;
+    private readonly ILogger<PatientsController> _logger;
 
-    public PatientsController(IDbConnectionFactory dbFactory, ICacheService cache)
+    public PatientsController(
+        IDbConnectionFactory dbFactory,
+        ICacheService cache,
+        CMS.Application.Notifications.SmsGatewayService smsService,
+        ILogger<PatientsController> logger)
     {
         _dbFactory = dbFactory;
         _cache = cache;
+        _smsService = smsService;
+        _logger = logger;
     }
 
     [HttpGet("next-mrn")]
@@ -430,6 +438,28 @@ public class PatientsController : ControllerBase
                 new { TenantId = tenantId, RecordId = newId.ToString(), NewValues = System.Text.Json.JsonSerializer.Serialize(dto), ChangedBy = userId, IpAddress = ip });
         }
         catch { }
+
+        // Automated Welcome SMS on Patient Registration
+        if (!string.IsNullOrWhiteSpace(dto.PrimaryPhone))
+        {
+            try
+            {
+                string welcomeSms =
+                    $"Welcome to Huderma Dermatology & Aesthetic Clinic!\n" +
+                    $"We are delighted to have you with us. Thank you for choosing Huderma for your dermatological and aesthetic care.\n" +
+                    $"Your patient card has been successfully registered.\n" +
+                    $"Your Patient Card Number: {finalMrn}\n" +
+                    $"Please keep this number for future visits and appointments.\n" +
+                    $"We look forward to serving you!\n" +
+                    $"Huderma – LOVE YOUR SKIN";
+
+                await _smsService.SendSmsAsync(tenantId, dto.PrimaryPhone, welcomeSms, "PatientRegistration", newId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to send registration welcome SMS to patient {PatientId} ({Phone})", newId, dto.PrimaryPhone);
+            }
+        }
 
         return Ok(ApiResponse<object>.Ok(new { PatientId = newId, MRN = finalMrn }));
     }

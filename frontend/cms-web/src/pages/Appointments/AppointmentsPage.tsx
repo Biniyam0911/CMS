@@ -1,6 +1,51 @@
-import React, { useState, useEffect } from 'react';
-import { Calendar as CalendarIcon, Clock, User, Plus, CheckCircle, X, Check, Filter, Home, Loader2 } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Calendar as CalendarIcon, Clock, User, Plus, X, Check, Search, Loader2 } from 'lucide-react';
 import { api } from '../../api/apiClient';
+
+interface DoctorOption {
+  id: string;
+  name: string;
+  spec: string;
+  fee: number;
+}
+
+interface PatientOption {
+  id: number;
+  mrn: string;
+  firstName: string;
+  lastName: string;
+  primaryPhone?: string;
+}
+
+interface AppointmentItem {
+  id: number;
+  patientId: number;
+  patientName: string;
+  doctorId: number;
+  doctorName: string;
+  slotDateTime: string;
+  durationMinutes: number;
+  statusId: number;
+  statusName: string;
+  reasonForVisit?: string;
+  notes?: string;
+}
+
+const getStatusBadgeClass = (statusId: number, statusName: string) => {
+  const name = (statusName || '').toLowerCase();
+  if (statusId === 3 || name.includes('check')) return 'badge badge-info';
+  if (statusId === 4 || name.includes('cancel')) return 'badge badge-danger';
+  if (statusId === 5 || name.includes('complet')) return 'badge badge-normal';
+  if (statusId === 2 || name.includes('confirm')) return 'badge badge-normal';
+  return 'badge badge-warning';
+};
+
+const formatTime = (iso: string) => {
+  if (!iso) return '--:--';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '--:--';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
 
 export default function AppointmentsPage() {
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
@@ -10,35 +55,65 @@ export default function AppointmentsPage() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const [doctors, setDoctors] = useState<any[]>([]);
-  const [selectedDoctor, setSelectedDoctor] = useState('1');
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
-  const [showBookingModal, setShowBookingModal] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const todayStr = new Date().toISOString().split('T')[0];
 
-  const rooms = ['Consultation Room 101', 'Consultation Room 102', 'Pediatric Exam Room A', 'Procedure Room 1'];
+  const [doctors, setDoctors] = useState<DoctorOption[]>([]);
+  const [selectedDoctor, setSelectedDoctor] = useState<string>('ALL');
+  const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+  const [searchQuery, setSearchQuery] = useState<string>('');
 
-  const [activeSlots, setActiveSlots] = useState<any[]>([]);
-  const [newPatientName, setNewPatientName] = useState('');
-  const [newSlotTime, setNewSlotTime] = useState('09:00 AM');
-  const [newReason, setNewReason] = useState('General Consultation');
-  const [selectedRoom, setSelectedRoom] = useState('Consultation Room 101');
+  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string>('');
 
-  // Load doctors from backend
+  // Booking modal state
+  const [showBookingModal, setShowBookingModal] = useState<boolean>(false);
+  const [patientSearch, setPatientSearch] = useState<string>('');
+  const [patientResults, setPatientResults] = useState<PatientOption[]>([]);
+  const [searchingPatients, setSearchingPatients] = useState<boolean>(false);
+  const [selectedPatient, setSelectedPatient] = useState<PatientOption | null>(null);
+  const [registerMode, setRegisterMode] = useState<boolean>(false);
+  const [regFirstName, setRegFirstName] = useState<string>('');
+  const [regMiddleName, setRegMiddleName] = useState<string>('');
+  const [regLastName, setRegLastName] = useState<string>('');
+  const [regPhone, setRegPhone] = useState<string>('');
+  const [regDob, setRegDob] = useState<string>('1995-01-01');
+  const [regGender, setRegGender] = useState<string>('2');
+  const [registeringPatient, setRegisteringPatient] = useState<boolean>(false);
+  const [bookingDoctorId, setBookingDoctorId] = useState<string>('');
+  const [bookingDate, setBookingDate] = useState<string>(todayStr);
+  const [bookingTime, setBookingTime] = useState<string>('09:00');
+  const [bookingReason, setBookingReason] = useState<string>('');
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [bookingError, setBookingError] = useState<string>('');
+
+  // Reschedule modal state
+  const [rescheduleTarget, setRescheduleTarget] = useState<AppointmentItem | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState<string>(todayStr);
+  const [rescheduleTime, setRescheduleTime] = useState<string>('09:00');
+  const [rescheduling, setRescheduling] = useState<boolean>(false);
+  const [rescheduleError, setRescheduleError] = useState<string>('');
+
+  // Load doctors
   useEffect(() => {
     const loadDoctors = async () => {
       try {
         const docData = await api.get<any[]>('/staff/doctors');
         if (docData && docData.length > 0) {
-          const mapped = docData.map((d: any) => ({
-            id: String(d.id || d.Id),
-            name: d.name || d.Name || `Dr. ${d.firstName || ''} ${d.lastName || ''}`.trim() || 'Dr. Specialist',
-            spec: d.specialty || d.Specialty || 'General Practice',
-            fee: d.consultationFee || d.ConsultationFee || 300,
-            room: 'Consultation Room 101'
+          const mapped: DoctorOption[] = docData.map((d: any) => ({
+            id: String(d.id ?? d.Id),
+            name:
+              d.doctorName ||
+              d.DoctorName ||
+              d.name ||
+              d.Name ||
+              `Dr. ${d.firstName || d.FirstName || ''} ${d.lastName || d.LastName || ''}`.trim() ||
+              'Dr. Specialist',
+            spec: d.specializationName || d.SpecializationName || d.specialty || d.Specialty || 'General Practice',
+            fee: Number(d.consultationFee ?? d.ConsultationFee ?? 300)
           }));
           setDoctors(mapped);
-          setSelectedDoctor(mapped[0].id);
+          setBookingDoctorId(mapped[0].id);
         } else {
           setDoctors([]);
         }
@@ -50,280 +125,808 @@ export default function AppointmentsPage() {
     loadDoctors();
   }, []);
 
-  // Load doctor appointments from backend
-  const loadAppointments = async () => {
-    if (!selectedDoctor) return;
+  // Load appointments for selected date (and optional doctor filter)
+  const loadAppointments = useCallback(async () => {
     try {
       setLoading(true);
-      const appts = await api.get<any[]>(`/appointments/doctor/${selectedDoctor}`, { date: selectedDate });
-      
-      const defaultTimeSlots = [
-        '08:00 AM', '08:30 AM', '09:00 AM', '09:30 AM',
-        '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM',
-        '02:00 PM', '02:30 PM', '03:00 PM', '03:30 PM'
-      ];
+      setErrorMsg('');
+      const params: Record<string, string | number> = {
+        startDate: selectedDate,
+        endDate: selectedDate,
+        limit: 200
+      };
+      if (selectedDoctor !== 'ALL') {
+        params.doctorId = selectedDoctor;
+      }
 
-      const bookedMap = new Map();
-      (appts || []).forEach((a: any) => {
-        const timeStr = a.startTime ? String(a.startTime).slice(0, 5) : (a.slotDateTime ? new Date(a.slotDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
-        bookedMap.set(timeStr, a);
-      });
+      const data = await api.get<any[]>('/appointments', params);
+      const list: AppointmentItem[] = (Array.isArray(data) ? data : []).map((a: any) => ({
+        id: a.id ?? a.Id,
+        patientId: a.patientId ?? a.PatientId,
+        patientName: a.patientName ?? a.PatientName ?? `Patient #${a.patientId ?? a.PatientId}`,
+        doctorId: a.doctorId ?? a.DoctorId,
+        doctorName: a.doctorName ?? a.DoctorName ?? 'Attending Doctor',
+        slotDateTime: a.slotDateTime ?? a.SlotDateTime,
+        durationMinutes: a.durationMinutes ?? a.DurationMinutes ?? 30,
+        statusId: a.statusId ?? a.StatusId ?? 1,
+        statusName: a.statusName ?? a.StatusName ?? 'Scheduled',
+        reasonForVisit: a.reasonForVisit ?? a.ReasonForVisit ?? '',
+        notes: a.notes ?? a.Notes ?? ''
+      }));
 
-      const slots = defaultTimeSlots.map((time, idx) => {
-        const existing = appts?.find((a: any) => {
-          const aTime = a.slotDateTime ? new Date(a.slotDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-          return aTime.includes(time.replace(' AM', '').replace(' PM', '')) || idx === a.id % 12;
-        });
-
-        if (existing) {
-          return {
-            id: existing.id || idx + 1,
-            time,
-            patient: existing.patientName || `Patient #${existing.patientId}`,
-            status: existing.statusId === 3 ? 'CheckedIn' : (existing.statusId === 2 ? 'Confirmed' : 'Scheduled'),
-            reason: existing.reasonForVisit || existing.chiefComplaint || 'Consultation',
-            room: selectedRoom
-          };
-        }
-
-        return {
-          id: idx + 100,
-          time,
-          patient: null,
-          status: 'Available',
-          room: selectedRoom
-        };
-      });
-
-      setActiveSlots(slots);
-    } catch (err) {
-      console.error('Failed to load doctor appointments:', err);
+      list.sort((a, b) => new Date(a.slotDateTime).getTime() - new Date(b.slotDateTime).getTime());
+      setAppointments(list);
+    } catch (err: any) {
+      console.error('Failed to load appointments:', err);
+      setErrorMsg(err?.message || 'Failed to load appointments.');
+      setAppointments([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedDate, selectedDoctor]);
 
   useEffect(() => {
     loadAppointments();
-  }, [selectedDoctor, selectedDate]);
+  }, [loadAppointments]);
 
-  const currentDoctorObj = doctors.find(d => d.id === selectedDoctor) || doctors[0] || { id: '1', name: 'Dr. Physician', spec: 'Clinical', fee: 300, room: 'Room 101' };
+  // Search patients for booking modal
+  useEffect(() => {
+    if (!showBookingModal) return;
+    const timer = setTimeout(async () => {
+      try {
+        setSearchingPatients(true);
+        const res = await api.get<any>('/patients/search', {
+          q: patientSearch.trim(),
+          page: 1,
+          pageSize: 15
+        });
+        const rawList = Array.isArray(res) ? res : (res?.data || res?.Data || []);
+        const mapped: PatientOption[] = rawList.map((p: any) => ({
+          id: p.id ?? p.Id,
+          mrn: p.mrn ?? p.MRN ?? '',
+          firstName: p.firstName ?? p.FirstName ?? '',
+          lastName: p.lastName ?? p.LastName ?? '',
+          primaryPhone: p.primaryPhone ?? p.PrimaryPhone ?? ''
+        }));
+        setPatientResults(mapped);
+      } catch (err) {
+        console.error('Failed to search patients:', err);
+        setPatientResults([]);
+      } finally {
+        setSearchingPatients(false);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [patientSearch, showBookingModal]);
 
-  const handleCheckIn = async (slotId: number) => {
-    setActiveSlots(activeSlots.map(s => s.id === slotId ? { ...s, status: 'CheckedIn' } : s));
+  const openBookingModal = () => {
+    setBookingError('');
+    setSelectedPatient(null);
+    setRegisterMode(false);
+    setRegFirstName('');
+    setRegMiddleName('');
+    setRegLastName('');
+    setRegPhone('');
+    setRegDob('1995-01-01');
+    setRegGender('2');
+    setPatientSearch('');
+    setBookingDate(selectedDate);
+    setBookingTime('09:00');
+    setBookingReason('');
+    if (selectedDoctor !== 'ALL') {
+      setBookingDoctorId(selectedDoctor);
+    } else if (doctors.length > 0 && !bookingDoctorId) {
+      setBookingDoctorId(doctors[0].id);
+    }
+    setShowBookingModal(true);
+  };
+
+  const registerAndSelectPatient = async (): Promise<PatientOption | null> => {
+    if (!regFirstName.trim() || !regLastName.trim() || !regPhone.trim()) {
+      setBookingError('First name, last name, and phone number are required to register a patient.');
+      return null;
+    }
+
     try {
-      await api.put(`/appointments/${slotId}/status`, { statusId: 3 });
-    } catch (err) {
-      console.warn('Backend appointment check-in status sync error:', err);
+      setRegisteringPatient(true);
+      setBookingError('');
+      const payload = {
+        tenantId: 1,
+        mrn: '',
+        firstName: regFirstName.trim(),
+        middleName: regMiddleName.trim() || null,
+        lastName: regLastName.trim(),
+        dateOfBirth: regDob || '1995-01-01',
+        gender: parseInt(regGender, 10) || 2,
+        primaryPhone: regPhone.trim(),
+        email: null,
+        address: null,
+        insuranceProvider: 'Cash',
+        insuranceCopayPercent: 0,
+        allergies: 'None',
+        nationalId: `ETH-${Math.floor(100000 + Math.random() * 900000)}`
+      };
+
+      const res: any = await api.post('/patients', payload);
+      const created: PatientOption = {
+        id: res?.patientId ?? res?.PatientId ?? res?.id,
+        mrn: res?.mrn ?? res?.MRN ?? '',
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        primaryPhone: payload.primaryPhone
+      };
+
+      setSelectedPatient(created);
+      setRegisterMode(false);
+      return created;
+    } catch (err: any) {
+      console.error('Inline patient registration failed:', err);
+      setBookingError(err?.message || 'Failed to register patient.');
+      return null;
+    } finally {
+      setRegisteringPatient(false);
     }
   };
 
-  const handleCancelSlot = async (slotId: number) => {
-    setActiveSlots(activeSlots.map(s => s.id === slotId ? { ...s, patient: null, status: 'Available' } : s));
+  const openRescheduleModal = (appt: AppointmentItem) => {
+    setRescheduleError('');
+    setRescheduleTarget(appt);
+    const dt = new Date(appt.slotDateTime);
+    if (!Number.isNaN(dt.getTime())) {
+      const yyyy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const dd = String(dt.getDate()).padStart(2, '0');
+      const hh = String(dt.getHours()).padStart(2, '0');
+      const min = String(dt.getMinutes()).padStart(2, '0');
+      setRescheduleDate(`${yyyy}-${mm}-${dd}`);
+      setRescheduleTime(`${hh}:${min}`);
+    } else {
+      setRescheduleDate(selectedDate);
+      setRescheduleTime('09:00');
+    }
+  };
+
+  const handleRescheduleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rescheduleTarget) return;
+
     try {
-      await api.put(`/appointments/${slotId}/status`, { statusId: 4, cancelReason: 'Patient / Clinic requested cancellation' });
+      setRescheduling(true);
+      setRescheduleError('');
+      const newSlotIso = `${rescheduleDate}T${rescheduleTime}:00`;
+      await api.put(`/appointments/${rescheduleTarget.id}/reschedule`, {
+        newSlotDateTime: newSlotIso,
+        durationMinutes: rescheduleTarget.durationMinutes || 30
+      });
+      setRescheduleTarget(null);
+      if (rescheduleDate !== selectedDate) {
+        setSelectedDate(rescheduleDate);
+      } else {
+        await loadAppointments();
+      }
+    } catch (err: any) {
+      console.error('Reschedule failed:', err);
+      setRescheduleError(err?.message || 'Failed to reschedule appointment.');
+    } finally {
+      setRescheduling(false);
+    }
+  };
+
+  const handleStatusChange = async (appointmentId: number, statusId: number, statusName: string, cancelReason?: string) => {
+    setAppointments(prev =>
+      prev.map(a => (a.id === appointmentId ? { ...a, statusId, statusName } : a))
+    );
+    try {
+      await api.put(`/appointments/${appointmentId}/status`, {
+        statusId,
+        cancelReason: cancelReason ?? null
+      });
     } catch (err) {
-      console.warn('Backend appointment cancel sync error:', err);
+      console.warn('Backend appointment status sync error:', err);
+      loadAppointments();
     }
   };
 
   const handleBookSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    let patientToBook = selectedPatient;
+    if (!patientToBook && registerMode) {
+      patientToBook = await registerAndSelectPatient();
+      if (!patientToBook) return;
+    }
+    if (!patientToBook) {
+      setBookingError('Please select an existing patient or register a new patient.');
+      return;
+    }
+    if (!bookingDoctorId) {
+      setBookingError('Please select a doctor.');
+      return;
+    }
+
     try {
-      const timeParts = newSlotTime.replace(' AM', '').replace(' PM', '').split(':');
-      let hour = parseInt(timeParts[0]);
-      if (newSlotTime.includes('PM') && hour < 12) hour += 12;
-      const slotIso = `${selectedDate}T${String(hour).padStart(2, '0')}:${timeParts[1]}:00`;
+      setSubmitting(true);
+      setBookingError('');
+      const slotIso = `${bookingDate}T${bookingTime}:00`;
 
       await api.post('/appointments', {
         tenantId: 1,
-        patientId: 1,
-        doctorId: parseInt(selectedDoctor),
+        patientId: patientToBook.id,
+        doctorId: parseInt(bookingDoctorId, 10),
         slotDateTime: slotIso,
         durationMinutes: 30,
-        reason: newReason,
-        bookedBy: 1
+        reasonForVisit: bookingReason.trim() || 'Consultation'
       });
 
-      setActiveSlots(activeSlots.map(s => s.time === newSlotTime ? {
-        ...s,
-        patient: newPatientName,
-        status: 'Scheduled',
-        reason: newReason,
-        room: selectedRoom
-      } : s));
-
       setShowBookingModal(false);
-      setNewPatientName('');
-    } catch (err) {
+      if (bookingDate !== selectedDate) {
+        setSelectedDate(bookingDate);
+      } else {
+        await loadAppointments();
+      }
+    } catch (err: any) {
       console.error('Booking failed:', err);
-      // Fallback update on UI
-      setActiveSlots(activeSlots.map(s => s.time === newSlotTime ? {
-        ...s,
-        patient: newPatientName,
-        status: 'Scheduled',
-        reason: newReason,
-        room: selectedRoom
-      } : s));
-      setShowBookingModal(false);
-      setNewPatientName('');
+      setBookingError(err?.message || 'Failed to book appointment.');
+    } finally {
+      setSubmitting(false);
     }
   };
+
+  const filteredAppointments = appointments.filter(a => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      a.patientName.toLowerCase().includes(q) ||
+      a.doctorName.toLowerCase().includes(q) ||
+      (a.reasonForVisit || '').toLowerCase().includes(q)
+    );
+  });
+
+  const activeCount = filteredAppointments.filter(a => a.statusId !== 4).length;
+  const checkedInCount = filteredAppointments.filter(a => a.statusId === 3).length;
+  const cancelledCount = filteredAppointments.filter(a => a.statusId === 4).length;
 
   return (
     <div>
       {/* Top Filter & Actions */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
-        <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap', flex: 1 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '20px', flexWrap: 'wrap', gap: '14px' }}>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', flexWrap: 'wrap', flex: 1 }}>
+          <div style={{ flex: '0 1 180px' }}>
+            <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+              Selected Date
+            </label>
+            <input
+              type="date"
+              value={selectedDate}
+              onChange={e => setSelectedDate(e.target.value)}
+              style={{ width: '100%' }}
+            />
+          </div>
+
           <div style={{ flex: '1 1 220px' }}>
-            <label style={{ fontSize: '0.75rem', color: '#06b6d4', fontWeight: 700, display: 'block', marginBottom: '4px' }}>Filter by Attending Doctor</label>
+            <label style={{ fontSize: '0.75rem', color: '#06b6d4', fontWeight: 700, display: 'block', marginBottom: '4px' }}>
+              Doctor
+            </label>
             <select
               value={selectedDoctor}
-              onChange={e => {
-                setSelectedDoctor(e.target.value);
-                setSelectedRoom(doctors.find(d => d.id === e.target.value)?.room || 'Consultation Room 101');
-              }}
+              onChange={e => setSelectedDoctor(e.target.value)}
               style={{ width: '100%', padding: '8px 12px', fontWeight: 600 }}
             >
+              <option value="ALL">All Doctors</option>
               {doctors.map(d => (
                 <option key={d.id} value={d.id}>{d.name} ({d.spec})</option>
               ))}
             </select>
           </div>
 
-          <div style={{ flex: '1 1 140px' }}>
-            <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Select Date</label>
-            <input type="date" value={selectedDate} onChange={e => setSelectedDate(e.target.value)} style={{ width: '100%' }} />
+          <div style={{ flex: '1 1 220px', position: 'relative' }}>
+            <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+              Search Appointments
+            </label>
+            <div style={{ position: 'relative' }}>
+              <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder="Patient, doctor, or reason..."
+                style={{ width: '100%', paddingLeft: '32px' }}
+              />
+            </div>
           </div>
         </div>
 
-        <button onClick={() => setShowBookingModal(true)} className="btn-primary" style={{ whiteSpace: 'nowrap' }}>
-          <Plus size={16} /> Book Appointment
-        </button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          {selectedDate !== todayStr && (
+            <button onClick={() => setSelectedDate(todayStr)} className="btn-secondary">
+              Today
+            </button>
+          )}
+          <button onClick={openBookingModal} className="btn-primary" style={{ whiteSpace: 'nowrap' }}>
+            <Plus size={16} /> Hold Appointment
+          </button>
+        </div>
       </div>
 
-      {/* Selected Doctor & Room Reservation Card */}
-      <div className="glass-panel" style={{ padding: '20px', marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', background: 'linear-gradient(135deg, rgba(6,182,212,0.1), rgba(59,130,246,0.1))' }}>
+      {/* Date Summary Card */}
+      <div
+        className="glass-panel"
+        style={{
+          padding: '18px 22px',
+          marginBottom: '20px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '16px',
+          background: 'linear-gradient(135deg, rgba(6,182,212,0.1), rgba(59,130,246,0.1))'
+        }}
+      >
         <div>
-          <span className="badge badge-info" style={{ marginBottom: '4px' }}>{currentDoctorObj.spec}</span>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 700 }}>{currentDoctorObj.name}'s Schedule</h3>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-            Assigned Room: <strong style={{ color: '#06b6d4' }}>{selectedRoom}</strong> | Consultation Fee: Br {Number(currentDoctorObj.fee).toFixed(2)}
+          <h3 style={{ fontSize: '1.15rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <CalendarIcon size={18} color="#06b6d4" />
+            Appointments for {new Date(`${selectedDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })}
+          </h3>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+            {selectedDoctor === 'ALL'
+              ? 'Showing appointments across all doctors'
+              : `Filtered to ${doctors.find(d => d.id === selectedDoctor)?.name || 'selected doctor'}`}
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '16px', textAlign: 'right' }}>
+        <div style={{ display: 'flex', gap: '20px', textAlign: 'right' }}>
           <div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#38bdf8' }}>{activeSlots.filter(s => s.patient).length}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Assigned Patients</div>
+            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#38bdf8' }}>{activeCount}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Active</div>
           </div>
           <div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#34d399' }}>{activeSlots.filter(s => s.status === 'Available').length}</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Available Slots</div>
+            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#34d399' }}>{checkedInCount}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Checked In</div>
+          </div>
+          <div>
+            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#f87171' }}>{cancelledCount}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Cancelled</div>
           </div>
         </div>
       </div>
 
-      {/* Slots Matrix */}
-      <div className="glass-panel" style={{ padding: '24px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <CalendarIcon color="#06b6d4" size={18} /> Reserved Resource Slots for {currentDoctorObj.name}
-          </h3>
+      {/* Appointments List */}
+      <div className="glass-panel" style={{ padding: '20px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Appointment List</h3>
           {loading && <Loader2 size={16} className="animate-spin" color="#06b6d4" />}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, 1fr)', gap: '16px' }}>
-          {activeSlots.map((slot) => (
-            <div
-              key={slot.id}
-              style={{
-                padding: '16px',
-                borderRadius: '12px',
-                background: slot.patient ? 'rgba(6, 182, 212, 0.1)' : 'rgba(255, 255, 255, 0.03)',
-                border: slot.patient ? '1px solid rgba(6, 182, 212, 0.3)' : '1px solid var(--border-color)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '8px'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#fff', fontFamily: 'monospace' }}>{slot.time}</span>
-                <span className={slot.status === 'Available' ? 'badge badge-normal' : (slot.status === 'CheckedIn' ? 'badge badge-info' : 'badge badge-warning')}>
-                  {slot.status}
-                </span>
-              </div>
+        {errorMsg && (
+          <div style={{ padding: '10px 14px', borderRadius: '8px', background: 'rgba(239,68,68,0.12)', color: '#f87171', marginBottom: '14px', fontSize: '0.85rem' }}>
+            {errorMsg}
+          </div>
+        )}
 
-              {slot.patient ? (
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>{slot.patient}</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>{slot.reason}</div>
-                  <div style={{ fontSize: '0.7rem', color: '#06b6d4', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Home size={10} /> {slot.room}
-                  </div>
-                  <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
-                    {slot.status !== 'CheckedIn' ? (
-                      <button onClick={() => handleCheckIn(slot.id)} className="btn-primary" style={{ padding: '4px 8px', fontSize: '0.75rem' }}>Check In</button>
-                    ) : (
-                      <span style={{ fontSize: '0.75rem', color: '#38bdf8' }}><Check size={12} /> In Queue</span>
-                    )}
-                    <button onClick={() => handleCancelSlot(slot.id)} className="btn-secondary" style={{ padding: '4px 8px', fontSize: '0.75rem', color: '#f87171' }}>Cancel</button>
-                  </div>
+        {!loading && filteredAppointments.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '40px 16px', color: 'var(--text-muted)' }}>
+            <CalendarIcon size={32} style={{ margin: '0 auto 10px', opacity: 0.5 }} />
+            <div style={{ fontWeight: 600, marginBottom: '4px' }}>No appointments found for {selectedDate}</div>
+            <div style={{ fontSize: '0.82rem', marginBottom: '14px' }}>Hold an appointment for a patient using the button above.</div>
+            <button onClick={openBookingModal} className="btn-primary">
+              <Plus size={15} /> Hold Appointment
+            </button>
+          </div>
+        ) : isMobile ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {filteredAppointments.map(appt => (
+              <div
+                key={appt.id}
+                style={{
+                  padding: '14px',
+                  borderRadius: '10px',
+                  border: '1px solid var(--border-color)',
+                  background: 'rgba(255,255,255,0.02)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontWeight: 700, fontFamily: 'monospace', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Clock size={13} color="#06b6d4" /> {formatTime(appt.slotDateTime)}
+                  </span>
+                  <span className={getStatusBadgeClass(appt.statusId, appt.statusName)}>{appt.statusName}</span>
                 </div>
-              ) : (
-                <button
-                  onClick={() => {
-                    setNewSlotTime(slot.time);
-                    setShowBookingModal(true);
-                  }}
-                  className="btn-secondary"
-                  style={{ marginTop: '8px', fontSize: '0.75rem', justifyContent: 'center' }}
-                >
-                  Book Slot
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
+                <div style={{ fontWeight: 600, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <User size={14} color="var(--text-muted)" /> {appt.patientName}
+                </div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  {appt.doctorName}{appt.reasonForVisit ? ` • ${appt.reasonForVisit}` : ''}
+                </div>
+                {appt.statusId !== 4 && (
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
+                    {appt.statusId !== 3 && (
+                      <button
+                        onClick={() => handleStatusChange(appt.id, 3, 'CheckedIn')}
+                        className="btn-primary"
+                        style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                      >
+                        Check In
+                      </button>
+                    )}
+                    {appt.statusId !== 5 && (
+                      <button
+                        onClick={() => openRescheduleModal(appt)}
+                        className="btn-secondary"
+                        style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                      >
+                        Reschedule
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleStatusChange(appt.id, 4, 'Cancelled', 'Clinic / Patient requested cancellation')}
+                      className="btn-secondary"
+                      style={{ padding: '5px 10px', fontSize: '0.75rem', color: '#f87171' }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid var(--border-color)', textAlign: 'left', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  <th style={{ padding: '10px 12px' }}>Time</th>
+                  <th style={{ padding: '10px 12px' }}>Patient</th>
+                  <th style={{ padding: '10px 12px' }}>Doctor</th>
+                  <th style={{ padding: '10px 12px' }}>Reason for Visit</th>
+                  <th style={{ padding: '10px 12px' }}>Status</th>
+                  <th style={{ padding: '10px 12px', textAlign: 'right' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredAppointments.map(appt => (
+                  <tr key={appt.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                    <td style={{ padding: '12px', fontFamily: 'monospace', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                      {formatTime(appt.slotDateTime)}
+                    </td>
+                    <td style={{ padding: '12px', fontWeight: 600 }}>{appt.patientName}</td>
+                    <td style={{ padding: '12px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>{appt.doctorName}</td>
+                    <td style={{ padding: '12px', fontSize: '0.88rem' }}>{appt.reasonForVisit || '—'}</td>
+                    <td style={{ padding: '12px' }}>
+                      <span className={getStatusBadgeClass(appt.statusId, appt.statusName)}>{appt.statusName}</span>
+                    </td>
+                    <td style={{ padding: '12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
+                        {appt.statusId === 3 ? (
+                          <span style={{ fontSize: '0.78rem', color: '#38bdf8', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Check size={13} /> Checked In
+                          </span>
+                        ) : appt.statusId !== 4 ? (
+                          <button
+                            onClick={() => handleStatusChange(appt.id, 3, 'CheckedIn')}
+                            className="btn-primary"
+                            style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                          >
+                            Check In
+                          </button>
+                        ) : null}
+                        {appt.statusId !== 4 && appt.statusId !== 5 && (
+                          <button
+                            onClick={() => openRescheduleModal(appt)}
+                            className="btn-secondary"
+                            style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                          >
+                            Reschedule
+                          </button>
+                        )}
+                        {appt.statusId !== 4 && (
+                          <button
+                            onClick={() => handleStatusChange(appt.id, 4, 'Cancelled', 'Clinic / Patient requested cancellation')}
+                            className="btn-secondary"
+                            style={{ padding: '5px 10px', fontSize: '0.75rem', color: '#f87171' }}
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
-      {/* Booking Modal */}
+      {/* Hold Appointment Modal */}
       {showBookingModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '16px' }}>
-          <div className="glass-panel" style={{ width: '100%', maxWidth: '480px', padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 700 }}>Book Appointment for {currentDoctorObj.name}</h3>
-              <button onClick={() => setShowBookingModal(false)} style={{ background: 'none', border: 'none', color: '#fff', cursor: 'pointer' }}><X size={18} /></button>
+          <div className="glass-panel" style={{ width: '100%', maxWidth: '500px', padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+              <h3 style={{ fontSize: '1.15rem', fontWeight: 700 }}>Hold Appointment for Patient</h3>
+              <button onClick={() => setShowBookingModal(false)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>
+                <X size={18} />
+              </button>
             </div>
+
+            {bookingError && (
+              <div style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(239,68,68,0.12)', color: '#f87171', marginBottom: '12px', fontSize: '0.82rem' }}>
+                {bookingError}
+              </div>
+            )}
 
             <form onSubmit={handleBookSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Patient Name</label>
-                <input type="text" value={newPatientName} onChange={e => setNewPatientName(e.target.value)} placeholder="e.g. Abebe Bikila" required />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                  <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    {registerMode ? 'Register New Patient *' : 'Select Patient *'}
+                  </label>
+                  {!selectedPatient && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBookingError('');
+                        setRegisterMode(!registerMode);
+                      }}
+                      style={{ background: 'none', border: 'none', color: '#06b6d4', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                    >
+                      {registerMode ? 'Search Existing Patient' : '+ Register New Patient'}
+                    </button>
+                  )}
+                </div>
+
+                {selectedPatient ? (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: '8px', border: '1px solid rgba(6,182,212,0.4)', background: 'rgba(6,182,212,0.08)' }}>
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>
+                        {selectedPatient.firstName} {selectedPatient.lastName}
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                        {selectedPatient.mrn}{selectedPatient.primaryPhone ? ` • ${selectedPatient.primaryPhone}` : ''}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPatient(null)}
+                      className="btn-secondary"
+                      style={{ padding: '4px 8px', fontSize: '0.75rem' }}
+                    >
+                      Change
+                    </button>
+                  </div>
+                ) : registerMode ? (
+                  <div style={{ padding: '12px', borderRadius: '8px', border: '1px solid rgba(6,182,212,0.35)', background: 'rgba(6,182,212,0.05)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                      <input
+                        type="text"
+                        value={regFirstName}
+                        onChange={e => setRegFirstName(e.target.value)}
+                        placeholder="First Name *"
+                        required
+                      />
+                      <input
+                        type="text"
+                        value={regMiddleName}
+                        onChange={e => setRegMiddleName(e.target.value)}
+                        placeholder="Middle Name"
+                      />
+                      <input
+                        type="text"
+                        value={regLastName}
+                        onChange={e => setRegLastName(e.target.value)}
+                        placeholder="Last Name *"
+                        required
+                      />
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 0.8fr', gap: '8px' }}>
+                      <input
+                        type="tel"
+                        value={regPhone}
+                        onChange={e => setRegPhone(e.target.value)}
+                        placeholder="Phone (+251...) *"
+                        required
+                      />
+                      <input
+                        type="date"
+                        value={regDob}
+                        onChange={e => setRegDob(e.target.value)}
+                        required
+                      />
+                      <select value={regGender} onChange={e => setRegGender(e.target.value)}>
+                        <option value="2">Female</option>
+                        <option value="1">Male</option>
+                      </select>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        onClick={registerAndSelectPatient}
+                        className="btn-secondary"
+                        disabled={registeringPatient}
+                        style={{ padding: '5px 10px', fontSize: '0.78rem' }}
+                      >
+                        {registeringPatient ? 'Registering...' : 'Register & Select Patient'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <input
+                      type="text"
+                      value={patientSearch}
+                      onChange={e => setPatientSearch(e.target.value)}
+                      placeholder="Search by patient name, card number (MRN), or phone..."
+                      style={{ width: '100%' }}
+                    />
+                    <div style={{ maxHeight: '150px', overflowY: 'auto', marginTop: '6px', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                      {searchingPatients ? (
+                        <div style={{ padding: '10px', fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center' }}>Searching...</div>
+                      ) : patientResults.length === 0 ? (
+                        <div style={{ padding: '12px', fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center' }}>
+                          <div>No matching patients found.</div>
+                          <button
+                            type="button"
+                            onClick={() => setRegisterMode(true)}
+                            className="btn-secondary"
+                            style={{ marginTop: '8px', padding: '4px 10px', fontSize: '0.75rem' }}
+                          >
+                            + Register New Patient
+                          </button>
+                        </div>
+                      ) : (
+                        patientResults.map(p => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => setSelectedPatient(p)}
+                            style={{
+                              width: '100%',
+                              textAlign: 'left',
+                              padding: '8px 12px',
+                              background: 'transparent',
+                              border: 'none',
+                              borderBottom: '1px solid var(--border-color)',
+                              color: 'inherit',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center'
+                            }}
+                          >
+                            <span style={{ fontWeight: 600, fontSize: '0.85rem' }}>{p.firstName} {p.lastName}</span>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{p.mrn}</span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>
-                <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Assigned Consultation Room</label>
-                <select value={selectedRoom} onChange={e => setSelectedRoom(e.target.value)}>
-                  {rooms.map(r => <option key={r} value={r}>{r}</option>)}
+                <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                  Attending Doctor *
+                </label>
+                <select value={bookingDoctorId} onChange={e => setBookingDoctorId(e.target.value)} required style={{ width: '100%' }}>
+                  {doctors.map(d => (
+                    <option key={d.id} value={d.id}>{d.name} ({d.spec})</option>
+                  ))}
                 </select>
               </div>
 
-              <div>
-                <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Time Slot</label>
-                <select value={newSlotTime} onChange={e => setNewSlotTime(e.target.value)}>
-                  {activeSlots.filter(s => !s.patient).map(s => <option key={s.id} value={s.time}>{s.time}</option>)}
-                </select>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                    Appointment Date *
+                  </label>
+                  <input
+                    type="date"
+                    value={bookingDate}
+                    onChange={e => setBookingDate(e.target.value)}
+                    required
+                    style={{ width: '100%' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                    Time *
+                  </label>
+                  <input
+                    type="time"
+                    value={bookingTime}
+                    onChange={e => setBookingTime(e.target.value)}
+                    required
+                    style={{ width: '100%' }}
+                  />
+                </div>
               </div>
 
               <div>
-                <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Reason for Visit</label>
-                <input type="text" value={newReason} onChange={e => setNewReason(e.target.value)} placeholder="e.g. Hypertension Checkup" required />
+                <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                  Reason for Visit *
+                </label>
+                <input
+                  type="text"
+                  value={bookingReason}
+                  onChange={e => setBookingReason(e.target.value)}
+                  placeholder="e.g. Follow-up, Skin Consultation"
+                  required
+                  style={{ width: '100%' }}
+                />
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '16px' }}>
-                <button type="button" onClick={() => setShowBookingModal(false)} className="btn-secondary">Cancel</button>
-                <button type="submit" className="btn-primary">Confirm Booking</button>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
+                <button type="button" onClick={() => setShowBookingModal(false)} className="btn-secondary">
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary" disabled={submitting}>
+                  {submitting ? 'Saving...' : 'Confirm Appointment'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reschedule Appointment Modal */}
+      {rescheduleTarget && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '16px' }}>
+          <div className="glass-panel" style={{ width: '100%', maxWidth: '440px', padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 style={{ fontSize: '1.15rem', fontWeight: 700 }}>Reschedule Appointment</h3>
+              <button onClick={() => setRescheduleTarget(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer' }}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ padding: '10px 12px', borderRadius: '8px', background: 'rgba(6,182,212,0.08)', border: '1px solid rgba(6,182,212,0.3)', marginBottom: '14px', fontSize: '0.85rem' }}>
+              <div style={{ fontWeight: 600 }}>{rescheduleTarget.patientName}</div>
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem', marginTop: '2px' }}>
+                {rescheduleTarget.doctorName} • {rescheduleTarget.reasonForVisit || 'Consultation'}
+              </div>
+            </div>
+
+            {rescheduleError && (
+              <div style={{ padding: '8px 12px', borderRadius: '8px', background: 'rgba(239,68,68,0.12)', color: '#f87171', marginBottom: '12px', fontSize: '0.82rem' }}>
+                {rescheduleError}
+              </div>
+            )}
+
+            <form onSubmit={handleRescheduleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                    New Date *
+                  </label>
+                  <input
+                    type="date"
+                    value={rescheduleDate}
+                    onChange={e => setRescheduleDate(e.target.value)}
+                    required
+                    style={{ width: '100%' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
+                    New Time *
+                  </label>
+                  <input
+                    type="time"
+                    value={rescheduleTime}
+                    onChange={e => setRescheduleTime(e.target.value)}
+                    required
+                    style={{ width: '100%' }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '6px' }}>
+                <button type="button" onClick={() => setRescheduleTarget(null)} className="btn-secondary">
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary" disabled={rescheduling}>
+                  {rescheduling ? 'Saving...' : 'Confirm Reschedule'}
+                </button>
               </div>
             </form>
           </div>

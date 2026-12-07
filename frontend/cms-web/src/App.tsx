@@ -49,6 +49,7 @@ const ApiManagementPage = React.lazy(() => import('./pages/ApiManagement/ApiMana
 const SettingsPage = React.lazy(() => import('./pages/Settings/SettingsPage'));
 const AppearancePage = React.lazy(() => import('./pages/Appearance/AppearancePage'));
 const IntegrationsPage = React.lazy(() => import('./pages/Integrations/IntegrationsPage'));
+const SmsMessagingPage = React.lazy(() => import('./pages/SmsMessaging/SmsMessagingPage'));
 const TelemedQueuePage = React.lazy(() => import('./pages/Telemedicine/TelemedQueuePage'));
 const ChangePasswordPage = React.lazy(() => import('./pages/Auth/ChangePasswordPage'));
 const ChapaPaymentReturnPage = React.lazy(() => import('./pages/Billing/ChapaPaymentReturnPage'));
@@ -346,11 +347,11 @@ export default function App() {
   };
 
   const DEFAULT_THEME_VARS: Record<string, string> = {
-    '--bg-dark': '#f5f5f7', '--bg-card': '#ffffff', '--bg-sidebar': '#ffffff', '--accent-blue': '#0071e3',
-    '--accent-emerald': '#34c759', '--accent-rose': '#ff3b30', '--accent-amber': '#ff9500',
-    '--text-main': '#1d1d1f', '--text-secondary': '#6e6e73', '--border-color': '#e5e5ea', '--card-radius': '14px'
+    '--bg-dark': '#f0f6fa', '--bg-card': '#ffffff', '--bg-sidebar': '#ffffff', '--accent-blue': '#0284c7',
+    '--accent-emerald': '#14b8a6', '--accent-rose': '#f43f5e', '--accent-amber': '#f59e0b',
+    '--text-main': '#0c2338', '--text-secondary': '#1e3a5f', '--border-color': '#d4e5f0', '--card-radius': '12px'
   };
-  const DEFAULT_FONT = "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  const DEFAULT_FONT = "'Urbanist', 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
 
   // Watermark background state (image URL + opacity)
   const [watermarkUrl, setWatermarkUrl] = useState<string>(() => {
@@ -636,7 +637,7 @@ export default function App() {
                 MODULE CODE: {activeModule}
               </span>
             </div>
-          ) : activeModule === 'DASHBOARD' ? <DashboardPage token={token} onNavigateModule={(key) => setActiveModule(key as ModuleKey)} /> : null}
+          ) : activeModule === 'DASHBOARD' ? <DashboardPage token={token} onNavigateModule={(key) => setActiveModule(key as ModuleKey)} userRoles={user?.roles || []} /> : null}
 
           {!disabledModules.has(activeModule) && activeModule === 'PATIENTS' && <PatientsPage onSelectEmrPatient={navigateToEmrWithPatient} />}
           {!disabledModules.has(activeModule) && activeModule === 'TRIAGE' && <TriagePage />}
@@ -654,6 +655,7 @@ export default function App() {
           {!disabledModules.has(activeModule) && activeModule === 'REPORTS' && <ReportsLibraryPage />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_SALES' && <DedicatedReportPage reportType="REPORT_SALES" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_COSMETICS_SALES' && <DedicatedReportPage reportType="REPORT_COSMETICS_SALES" />}
+          {!disabledModules.has(activeModule) && activeModule === 'REPORT_LAB_SALES' && <DedicatedReportPage reportType="REPORT_LAB_SALES" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_AGE_STRATIFIED' && <DedicatedReportPage reportType="REPORT_AGE_STRATIFIED" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_SEX_STRATIFIED' && <DedicatedReportPage reportType="REPORT_SEX_STRATIFIED" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_DOCTOR_PERFORMANCE' && <DedicatedReportPage reportType="REPORT_DOCTOR_PERFORMANCE" />}
@@ -673,6 +675,7 @@ export default function App() {
           {activeModule === 'SETTINGS' && <SettingsPage />}
           {!disabledModules.has(activeModule) && activeModule === 'APPEARANCE' && <AppearancePage />}
           {!disabledModules.has(activeModule) && activeModule === 'INTEGRATIONS' && <IntegrationsPage />}
+          {!disabledModules.has(activeModule) && activeModule === 'SMS_MESSAGING' && <SmsMessagingPage />}
           {!disabledModules.has(activeModule) && activeModule === 'TELEMED' && <TelemedQueuePage />}
           {activeModule === 'CHANGE_PASSWORD' && <ChangePasswordPage currentUser={user} />}
           </React.Suspense>

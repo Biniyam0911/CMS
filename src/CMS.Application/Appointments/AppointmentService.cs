@@ -138,6 +138,7 @@ public class AppointmentService
             SET SlotDateTime = @NewSlotDateTime,
                 DurationMinutes = @DurationMinutes,
                 StatusId = 1,
+                ReminderSent = 0,
                 UpdatedAt = GETDATE()
             WHERE Id = @AppointmentId AND TenantId = @TenantId";
 

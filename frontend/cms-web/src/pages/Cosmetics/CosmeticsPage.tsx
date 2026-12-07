@@ -747,34 +747,36 @@ export default function CosmeticsPage() {
       }}>
 
         {/* Tab Headers bar: Cosmetics Sales x | Stock x | Cosmetics Item Registration x */}
-        <div style={{
-          background: '#f3f4f6',
-          borderBottom: '1px solid #d1d5db',
-          padding: '8px 14px 0 14px',
+        <div role="tablist" style={{
+          background: 'transparent',
+          borderBottom: '1px solid var(--border-color, #d1d5db)',
+          padding: '10px 14px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           overflow: 'hidden'
         }}>
-          <div style={{ display: 'flex', gap: '6px' }}>
+          <div style={{ display: 'flex', gap: '8px' }}>
             
             {/* Tab 1: Cosmetics Sales */}
-            <div
+            <button
+              role="tab"
+              aria-selected={activeTab === 'sales'}
               onClick={() => setActiveTab('sales')}
+              className={activeTab === 'sales' ? 'btn-primary' : 'btn-secondary'}
               style={{
-                background: activeTab === 'sales' ? '#ffffff' : '#e5e7eb',
-                border: '1px solid #d1d5db',
-                borderBottom: activeTab === 'sales' ? '1px solid #ffffff' : '1px solid #d1d5db',
-                borderRadius: '6px 6px 0 0',
+                borderRadius: '10px',
+                background: 'transparent',
+                border: activeTab === 'sales' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+                boxShadow: activeTab === 'sales' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+                color: activeTab === 'sales' ? '#0284c7' : 'var(--text-secondary, #4b5563)',
                 padding: '7px 16px',
                 fontSize: '0.85rem',
-                fontWeight: 600,
-                color: activeTab === 'sales' ? '#111827' : '#4b5563',
+                fontWeight: activeTab === 'sales' ? 700 : 600,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '8px',
-                marginBottom: '-1px'
+                gap: '8px'
               }}
             >
               <span>Cosmetics Sales</span>
@@ -785,25 +787,27 @@ export default function CosmeticsPage() {
               >
                 ×
               </span>
-            </div>
+            </button>
 
             {/* Tab 2: Stock */}
-            <div
+            <button
+              role="tab"
+              aria-selected={activeTab === 'stock'}
               onClick={() => setActiveTab('stock')}
+              className={activeTab === 'stock' ? 'btn-primary' : 'btn-secondary'}
               style={{
-                background: activeTab === 'stock' ? '#ffffff' : '#e5e7eb',
-                border: '1px solid #d1d5db',
-                borderBottom: activeTab === 'stock' ? '1px solid #ffffff' : '1px solid #d1d5db',
-                borderRadius: '6px 6px 0 0',
+                borderRadius: '10px',
+                background: 'transparent',
+                border: activeTab === 'stock' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+                boxShadow: activeTab === 'stock' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+                color: activeTab === 'stock' ? '#0284c7' : 'var(--text-secondary, #4b5563)',
                 padding: '7px 16px',
                 fontSize: '0.85rem',
-                fontWeight: 600,
-                color: activeTab === 'stock' ? '#111827' : '#4b5563',
+                fontWeight: activeTab === 'stock' ? 700 : 600,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '8px',
-                marginBottom: '-1px'
+                gap: '8px'
               }}
             >
               <span>Stock</span>
@@ -814,25 +818,27 @@ export default function CosmeticsPage() {
               >
                 ×
               </span>
-            </div>
+            </button>
 
             {/* Tab 3: Cosmetics Item Registration */}
-            <div
+            <button
+              role="tab"
+              aria-selected={activeTab === 'register'}
               onClick={() => setActiveTab('register')}
+              className={activeTab === 'register' ? 'btn-primary' : 'btn-secondary'}
               style={{
-                background: activeTab === 'register' ? '#ffffff' : '#e5e7eb',
-                border: '1px solid #d1d5db',
-                borderBottom: activeTab === 'register' ? '1px solid #ffffff' : '1px solid #d1d5db',
-                borderRadius: '6px 6px 0 0',
+                borderRadius: '10px',
+                background: 'transparent',
+                border: activeTab === 'register' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+                boxShadow: activeTab === 'register' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+                color: activeTab === 'register' ? '#0284c7' : 'var(--text-secondary, #4b5563)',
                 padding: '7px 16px',
                 fontSize: '0.85rem',
-                fontWeight: 600,
-                color: activeTab === 'register' ? '#111827' : '#4b5563',
+                fontWeight: activeTab === 'register' ? 700 : 600,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '8px',
-                marginBottom: '-1px'
+                gap: '8px'
               }}
             >
               <span>Cosmetics Item Registration</span>
@@ -843,7 +849,7 @@ export default function CosmeticsPage() {
               >
                 ×
               </span>
-            </div>
+            </button>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingBottom: '6px' }}>
@@ -911,11 +917,8 @@ export default function CosmeticsPage() {
 
                 <button
                   onClick={() => setActiveTab('register')}
+                  className="btn-primary"
                   style={{
-                    background: '#0284c7',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '4px',
                     padding: '6px 12px',
                     fontSize: '0.8rem',
                     fontWeight: 600,
@@ -1277,15 +1280,10 @@ export default function CosmeticsPage() {
                     setMargin('1.56');
                     setSellingUnitPriceInput('');
                   }}
+                  className="btn-secondary"
                   style={{
                     padding: '9px 24px',
-                    background: '#ffffff',
-                    color: '#6b7280',
-                    border: '1px solid #d1d5db',
-                    borderRadius: '4px',
-                    fontSize: '0.88rem',
-                    fontWeight: 600,
-                    cursor: 'pointer'
+                    fontSize: '0.88rem'
                   }}
                 >
                   Cancel Edit
@@ -1294,21 +1292,13 @@ export default function CosmeticsPage() {
               <button
                 type="submit"
                 disabled={savingItem}
+                className="btn-primary"
                 style={{
                   padding: '9px 40px',
-                  background: '#ffffff',
-                  color: '#111827',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '4px',
                   fontSize: '0.88rem',
-                  fontWeight: 600,
-                  cursor: savingItem ? 'not-allowed' : 'pointer',
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
                   minWidth: '130px',
                   textAlign: 'center'
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = '#f9fafb'; e.currentTarget.style.borderColor = '#9ca3af'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = '#ffffff'; e.currentTarget.style.borderColor = '#d1d5db'; }}
               >
                 {savingItem ? 'Saving...' : editingItemId ? 'Update Item' : 'Save'}
               </button>
@@ -1583,19 +1573,12 @@ export default function CosmeticsPage() {
                 <button
                   type="button"
                   onClick={handleAddItemToCart}
+                  className="btn-primary"
                   style={{
                     padding: '8px 24px',
-                    background: '#ffffff',
-                    color: '#111827',
-                    border: '1px solid #d1d5db',
-                    borderRadius: '4px',
                     fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
                     minWidth: '110px'
                   }}
-                  onMouseEnter={(e) => e.currentTarget.style.background = '#f9fafb'}
-                  onMouseLeave={(e) => e.currentTarget.style.background = '#ffffff'}
                 >
                   Add Item
                 </button>
@@ -1604,20 +1587,13 @@ export default function CosmeticsPage() {
                   type="button"
                   onClick={handleRemoveItemFromCart}
                   disabled={cartItems.length === 0}
+                  className="btn-danger"
                   style={{
                     padding: '8px 24px',
-                    background: '#ffffff',
-                    color: '#111827',
-                    border: '1px solid #d1d5db',
-                    borderRadius: '4px',
                     fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: cartItems.length === 0 ? 'not-allowed' : 'pointer',
                     minWidth: '110px',
                     opacity: cartItems.length === 0 ? 0.6 : 1
                   }}
-                  onMouseEnter={(e) => e.currentTarget.style.background = '#f9fafb'}
-                  onMouseLeave={(e) => e.currentTarget.style.background = '#ffffff'}
                 >
                   Remove Item
                 </button>
@@ -1625,21 +1601,15 @@ export default function CosmeticsPage() {
                 <button
                   type="button"
                   onClick={handleClearSalesForm}
+                  className="btn-secondary"
                   style={{
                     padding: '8px 20px',
-                    background: '#ffffff',
-                    color: '#6b7280',
-                    border: '1px solid #d1d5db',
-                    borderRadius: '4px',
                     fontSize: '0.85rem',
-                    fontWeight: 600,
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px'
                   }}
-                  onMouseEnter={(e) => e.currentTarget.style.background = '#f9fafb'}
-                  onMouseLeave={(e) => e.currentTarget.style.background = '#ffffff'}
                 >
                   <RotateCcw size={14} /> Clear Form
                 </button>

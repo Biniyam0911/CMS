@@ -25,7 +25,7 @@ public class QueueController : ControllerBase
     public async Task<IActionResult> GetLiveQueue([FromQuery] DateTime? date = null)
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
-        var queue = await _queueService.GetLiveQueueAsync(tenantId, date);
+        var queue = await _queueService.GetLiveQueueAsync(tenantId, date ?? DateTime.Today);
         return Ok(ApiResponse<List<PatientQueueDto>>.Ok(queue));
     }
 

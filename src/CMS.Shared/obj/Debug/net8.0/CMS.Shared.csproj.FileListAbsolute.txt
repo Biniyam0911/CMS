@@ -11,3 +11,6 @@ C:\Users\ASUS\source\repos\CMS\src\CMS.Shared\obj\Debug\net8.0\refint\CMS.Shared
 C:\Users\ASUS\source\repos\CMS\src\CMS.Shared\obj\Debug\net8.0\CMS.Shared.pdb
 C:\Users\ASUS\source\repos\CMS\src\CMS.Shared\obj\Debug\net8.0\ref\CMS.Shared.dll
 C:\Users\ASUS\source\repos\CMS\src\CMS.Shared\obj\Debug\net8.0\CMS.Shared.sourcelink.json
+C:\Users\ASUS\.gemini\antigravity\brain\a66e690c-1fd2-4ab7-a189-9ce579e4465b\scratch\api-build\CMS.Shared.deps.json
+C:\Users\ASUS\.gemini\antigravity\brain\a66e690c-1fd2-4ab7-a189-9ce579e4465b\scratch\api-build\CMS.Shared.dll
+C:\Users\ASUS\.gemini\antigravity\brain\a66e690c-1fd2-4ab7-a189-9ce579e4465b\scratch\api-build\CMS.Shared.pdb

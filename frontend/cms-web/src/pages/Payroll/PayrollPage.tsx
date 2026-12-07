@@ -554,23 +554,25 @@ export default function PayrollPage() {
         </div>
 
         {/* Tab Navigation Buttons */}
-        <div style={{ display: 'flex', gap: '8px', background: 'rgba(0,0,0,0.04)', padding: '4px', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+        <div role="tablist" style={{ display: 'flex', gap: '8px', background: 'transparent' }}>
           <button
+            role="tab"
+            aria-selected={activeTab === 'PAYROLL'}
             onClick={() => setActiveTab('PAYROLL')}
+            className={activeTab === 'PAYROLL' ? 'btn-primary' : 'btn-secondary'}
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
               padding: '8px 18px',
-              borderRadius: '9px',
-              border: 'none',
+              borderRadius: '10px',
+              background: 'transparent',
+              border: activeTab === 'PAYROLL' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+              boxShadow: activeTab === 'PAYROLL' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
               fontWeight: 700,
               fontSize: '0.9rem',
               cursor: 'pointer',
-              transition: 'all 0.2s',
-              background: activeTab === 'PAYROLL' ? '#0071e3' : 'transparent',
-              color: activeTab === 'PAYROLL' ? '#ffffff' : 'var(--text-secondary)',
-              boxShadow: activeTab === 'PAYROLL' ? '0 2px 8px rgba(0, 113, 227, 0.25)' : 'none'
+              color: activeTab === 'PAYROLL' ? '#0284c7' : 'var(--text-secondary)'
             }}
           >
             <DollarSign size={16} />
@@ -578,21 +580,23 @@ export default function PayrollPage() {
           </button>
 
           <button
+            role="tab"
+            aria-selected={activeTab === 'AGREEMENTS'}
             onClick={() => setActiveTab('AGREEMENTS')}
+            className={activeTab === 'AGREEMENTS' ? 'btn-primary' : 'btn-secondary'}
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
               padding: '8px 18px',
-              borderRadius: '9px',
-              border: 'none',
+              borderRadius: '10px',
+              background: 'transparent',
+              border: activeTab === 'AGREEMENTS' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+              boxShadow: activeTab === 'AGREEMENTS' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
               fontWeight: 700,
               fontSize: '0.9rem',
               cursor: 'pointer',
-              transition: 'all 0.2s',
-              background: activeTab === 'AGREEMENTS' ? '#0071e3' : 'transparent',
-              color: activeTab === 'AGREEMENTS' ? '#ffffff' : 'var(--text-secondary)',
-              boxShadow: activeTab === 'AGREEMENTS' ? '0 2px 8px rgba(0, 113, 227, 0.25)' : 'none'
+              color: activeTab === 'AGREEMENTS' ? '#0284c7' : 'var(--text-secondary)'
             }}
           >
             <Layers size={16} />
@@ -1215,20 +1219,15 @@ export default function PayrollPage() {
                 </div>
 
                 {/* Mode Selector Tabs */}
-                <div style={{ display: 'flex', background: 'rgba(0,0,0,0.05)', borderRadius: '10px', padding: '3px', gap: '3px' }}>
+                <div style={{ display: 'flex', gap: '6px' }}>
                   <button
                     type="button"
                     onClick={() => setDoctorSelectionMode('ALL')}
+                    className={doctorSelectionMode === 'ALL' ? 'btn-primary' : 'btn-secondary'}
                     style={{
                       padding: '7px 14px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: doctorSelectionMode === 'ALL' ? '#0071e3' : 'transparent',
-                      color: doctorSelectionMode === 'ALL' ? '#fff' : 'var(--text-main)',
-                      fontWeight: 700,
                       fontSize: '0.82rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease'
+                      fontWeight: 700
                     }}
                   >
                     ⚡ All Doctors
@@ -1236,16 +1235,11 @@ export default function PayrollPage() {
                   <button
                     type="button"
                     onClick={() => setDoctorSelectionMode('MULTI')}
+                    className={doctorSelectionMode === 'MULTI' ? 'btn-primary' : 'btn-secondary'}
                     style={{
                       padding: '7px 14px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: doctorSelectionMode === 'MULTI' ? '#0071e3' : 'transparent',
-                      color: doctorSelectionMode === 'MULTI' ? '#fff' : 'var(--text-main)',
-                      fontWeight: 700,
                       fontSize: '0.82rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease'
+                      fontWeight: 700
                     }}
                   >
                     ☑ Multiple Doctors ({selectedDoctorIds.length})
@@ -1253,16 +1247,11 @@ export default function PayrollPage() {
                   <button
                     type="button"
                     onClick={() => setDoctorSelectionMode('SINGLE')}
+                    className={doctorSelectionMode === 'SINGLE' ? 'btn-primary' : 'btn-secondary'}
                     style={{
                       padding: '7px 14px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: doctorSelectionMode === 'SINGLE' ? '#0071e3' : 'transparent',
-                      color: doctorSelectionMode === 'SINGLE' ? '#fff' : 'var(--text-main)',
-                      fontWeight: 700,
                       fontSize: '0.82rem',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease'
+                      fontWeight: 700
                     }}
                   >
                     👤 Single Doctor
@@ -1290,14 +1279,16 @@ export default function PayrollPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedDoctorIds(doctors.map(d => d.doctorId))}
-                        style={{ padding: '3px 10px', borderRadius: '6px', border: '1px solid #0071e3', color: '#0071e3', background: 'transparent', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer' }}
+                        className="btn-primary"
+                        style={{ padding: '3px 10px', fontSize: '0.74rem', fontWeight: 600 }}
                       >
                         Select All
                       </button>
                       <button
                         type="button"
                         onClick={() => setSelectedDoctorIds([])}
-                        style={{ padding: '3px 10px', borderRadius: '6px', border: '1px solid var(--border-color)', color: 'var(--text-secondary)', background: 'transparent', fontSize: '0.74rem', fontWeight: 600, cursor: 'pointer' }}
+                        className="btn-secondary"
+                        style={{ padding: '3px 10px', fontSize: '0.74rem', fontWeight: 600 }}
                       >
                         Deselect All
                       </button>
@@ -1477,15 +1468,11 @@ export default function PayrollPage() {
                     <button
                       type="button"
                       onClick={() => setAgreementCategoryFilter('ALL')}
+                      className={agreementCategoryFilter === 'ALL' ? 'btn-primary' : 'btn-secondary'}
                       style={{
                         padding: '5px 12px',
-                        borderRadius: '20px',
-                        border: agreementCategoryFilter === 'ALL' ? '2px solid #0071e3' : '1px solid var(--border-color)',
-                        background: agreementCategoryFilter === 'ALL' ? 'rgba(0, 113, 227, 0.12)' : 'var(--bg-card)',
-                        color: agreementCategoryFilter === 'ALL' ? '#0071e3' : 'var(--text-secondary)',
                         fontSize: '0.8rem',
-                        fontWeight: 700,
-                        cursor: 'pointer'
+                        fontWeight: 700
                       }}
                     >
                       All ({serviceAgreementsList.length})
@@ -1499,15 +1486,11 @@ export default function PayrollPage() {
                           key={cat}
                           type="button"
                           onClick={() => setAgreementCategoryFilter(cat)}
+                          className={isCatActive ? 'btn-primary' : 'btn-secondary'}
                           style={{
                             padding: '5px 12px',
-                            borderRadius: '20px',
-                            border: isCatActive ? '2px solid #0071e3' : '1px solid var(--border-color)',
-                            background: isCatActive ? 'rgba(0, 113, 227, 0.12)' : 'var(--bg-card)',
-                            color: isCatActive ? '#0071e3' : 'var(--text-secondary)',
                             fontSize: '0.8rem',
-                            fontWeight: 700,
-                            cursor: 'pointer'
+                            fontWeight: 700
                           }}
                         >
                           {cat} ({activeInCat}/{totalInCat})
@@ -1524,21 +1507,24 @@ export default function PayrollPage() {
                     <button
                       type="button"
                       onClick={() => applyUniformRate(30, 1)}
-                      style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer' }}
+                      className="btn-secondary"
+                      style={{ padding: '4px 10px', fontSize: '0.76rem', fontWeight: 600 }}
                     >
                       Set All to 30%
                     </button>
                     <button
                       type="button"
                       onClick={() => applyUniformRate(40, 1)}
-                      style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer' }}
+                      className="btn-secondary"
+                      style={{ padding: '4px 10px', fontSize: '0.76rem', fontWeight: 600 }}
                     >
                       Set All to 40%
                     </button>
                     <button
                       type="button"
                       onClick={() => applyUniformRate(50, 1)}
-                      style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer' }}
+                      className="btn-secondary"
+                      style={{ padding: '4px 10px', fontSize: '0.76rem', fontWeight: 600 }}
                     >
                       Set All to 50%
                     </button>
@@ -1546,14 +1532,16 @@ export default function PayrollPage() {
                     <button
                       type="button"
                       onClick={() => toggleAllServicesSelection(true)}
-                      style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #0071e3', color: '#0071e3', background: 'transparent', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer' }}
+                      className="btn-primary"
+                      style={{ padding: '4px 10px', fontSize: '0.76rem', fontWeight: 600 }}
                     >
                       Select All
                     </button>
                     <button
                       type="button"
                       onClick={() => toggleAllServicesSelection(false)}
-                      style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--border-color)', color: 'var(--text-secondary)', background: 'transparent', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer' }}
+                      className="btn-secondary"
+                      style={{ padding: '4px 10px', fontSize: '0.76rem', fontWeight: 600 }}
                     >
                       Deselect All
                     </button>
@@ -1563,14 +1551,16 @@ export default function PayrollPage() {
                     <button
                       type="button"
                       onClick={expandAllAgreementCategories}
-                      style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                      className="btn-secondary"
+                      style={{ padding: '4px 10px', fontSize: '0.75rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
                     >
                       <ChevronDown size={13} /> Expand All
                     </button>
                     <button
                       type="button"
                       onClick={collapseAllAgreementCategories}
-                      style={{ padding: '4px 8px', borderRadius: '6px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                      className="btn-secondary"
+                      style={{ padding: '4px 10px', fontSize: '0.75rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}
                     >
                       <ChevronUp size={13} /> Collapse All
                     </button>
@@ -1666,15 +1656,11 @@ export default function PayrollPage() {
                           <button
                             type="button"
                             onClick={() => toggleCategorySelection(categoryName, activeInCat !== totalInCat)}
+                            className="btn-secondary"
                             style={{
                               padding: '4px 10px',
-                              borderRadius: '6px',
-                              border: '1px solid var(--border-color)',
-                              background: 'var(--bg-card)',
-                              color: 'var(--text-secondary)',
                               fontSize: '0.75rem',
-                              fontWeight: 600,
-                              cursor: 'pointer'
+                              fontWeight: 600
                             }}
                           >
                             {activeInCat === totalInCat ? 'Deselect Category' : 'Select Category'}
@@ -1960,11 +1946,8 @@ export default function PayrollPage() {
                     alignItems: 'center',
                     gap: '8px',
                     padding: '10px 24px',
-                    borderRadius: '10px',
                     fontWeight: 800,
-                    fontSize: '0.95rem',
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 12px rgba(0, 113, 227, 0.3)'
+                    fontSize: '0.95rem'
                   }}
                 >
                   <Save size={18} />

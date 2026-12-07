@@ -55,6 +55,7 @@ public class QueueService
     public async Task<List<PatientQueueDto>> GetLiveQueueAsync(byte tenantId, DateTime? date = null)
     {
         using var conn = _dbFactory.CreateConnection();
+        var targetDate = date?.Date ?? DateTime.Today;
         var sql = @"
             SELECT pq.Id, pq.TenantId,
                    -- Calling Token: strict numeric part of patient's MRN (e.g. HD-9999 -> 9999)
@@ -76,10 +77,10 @@ public class QueueService
             LEFT JOIN Doctors d WITH (NOLOCK) ON d.Id = pq.AssignedDoctorId
             LEFT JOIN Staff s WITH (NOLOCK) ON s.Id = d.StaffId
             WHERE pq.TenantId = @TenantId AND pq.StatusId IN (1, 2, 3)
-              AND (@Date IS NULL OR CAST(pq.CheckInTime AS DATE) = CAST(@Date AS DATE))
+              AND CAST(pq.CheckInTime AS DATE) = CAST(@Date AS DATE)
             ORDER BY pq.PriorityLevel ASC, pq.CheckInTime ASC";
 
-        return (await conn.QueryAsync<PatientQueueDto>(sql, new { TenantId = tenantId, Date = date })).ToList();
+        return (await conn.QueryAsync<PatientQueueDto>(sql, new { TenantId = tenantId, Date = targetDate })).ToList();
     }
 
     public async Task<(string TokenNumber, long TicketId)> CheckInPatientAsync(CheckInQueueDto dto)

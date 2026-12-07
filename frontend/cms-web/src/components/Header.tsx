@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api/apiClient';
 import { ModuleKey } from './Sidebar';
-import { NOTIFICATION_EVENTS, isUserSubscribedToEvent } from '../utils/notificationRules';
+import { NOTIFICATION_EVENTS, isUserSubscribedToEvent, initRoleNotificationRules } from '../utils/notificationRules';
 import { playNotificationTone } from '../utils/audioAnnouncer';
 
 interface HeaderProps {
@@ -72,9 +72,17 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
         }));
       }
 
-      // Filter by role subscription
+      // Filter by role subscription and target role
       const userRoles = user?.roles || ['Doctor'];
-      const filtered = items.filter(n => isUserSubscribedToEvent(n.notificationType, userRoles));
+      const isSuperAdmin = userRoles.includes('SuperAdmin');
+      const filtered = items.filter(n => {
+        if (n.targetRole && n.targetRole !== 'All' && !isSuperAdmin) {
+          const allowedRoles = n.targetRole.split(',').map((r: string) => r.trim().toLowerCase());
+          const matchesRole = userRoles.some(ur => allowedRoles.includes(ur.toLowerCase()));
+          if (!matchesRole) return false;
+        }
+        return isUserSubscribedToEvent(n.notificationType, userRoles);
+      });
       setNotifications(filtered);
     } catch {
       // Real notifications only; do not set mock fallback data on error
@@ -82,16 +90,25 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
   };
 
   useEffect(() => {
-    loadNotifications();
+    initRoleNotificationRules().then(() => loadNotifications());
     const interval = setInterval(loadNotifications, 60000);
 
     const handleNewNotification = (e: any) => {
       const notif = e.detail;
       if (notif) {
-        setNotifications(prev => [notif, ...prev]);
-        setActiveToast(notif);
-        playNotificationTone();
-        setTimeout(() => setActiveToast(null), 6000);
+        const userRoles = user?.roles || ['Doctor'];
+        const isSuperAdmin = userRoles.includes('SuperAdmin');
+        let roleMatches = true;
+        if (notif.targetRole && notif.targetRole !== 'All' && !isSuperAdmin) {
+          const allowedRoles = notif.targetRole.split(',').map((r: string) => r.trim().toLowerCase());
+          roleMatches = userRoles.some(ur => allowedRoles.includes(ur.toLowerCase()));
+        }
+        if (roleMatches && isUserSubscribedToEvent(notif.notificationType, userRoles)) {
+          setNotifications(prev => [notif, ...prev]);
+          setActiveToast(notif);
+          playNotificationTone();
+          setTimeout(() => setActiveToast(null), 6000);
+        }
       } else {
         loadNotifications();
       }
@@ -166,7 +183,7 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
     if (type.toLowerCase().includes('invoice') || type.toLowerCase().includes('billing') || type.toLowerCase().includes('payment')) {
       return <DollarSign size={15} color="#f59e0b" />;
     }
-    return <Activity size={15} color="#0071e3" />;
+    return <Activity size={15} color="var(--accent-primary, #0d9488)" />;
   };
 
   const formatRelativeTime = (dateStr: string) => {
@@ -199,7 +216,8 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
           backdropFilter: 'blur(20px) saturate(180%)',
           border: '1px solid var(--border-color)',
           boxShadow: '0 2px 10px rgba(0, 0, 0, 0.03)',
-          position: 'relative'
+          position: 'relative',
+          zIndex: showDropdown ? 9999 : 30
         }}
       >
         <div style={{ minWidth: 0 }}>
@@ -228,11 +246,11 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                 width: '30px',
                 height: '30px',
                 borderRadius: '8px',
-                background: 'linear-gradient(135deg, #0071e3, #005bb5)',
+                background: 'linear-gradient(135deg, #0284c7 0%, #14b8a6 100%)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 2px 6px rgba(0, 113, 227, 0.28)',
+                boxShadow: '0 2px 8px rgba(2, 132, 199, 0.25)',
                 flexShrink: 0
               }}
             >
@@ -247,9 +265,9 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                   fontWeight: 600,
                   padding: '3px 9px',
                   borderRadius: '20px',
-                  background: 'rgba(0, 113, 227, 0.08)',
-                  color: '#0071e3',
-                  border: '1px solid rgba(0, 113, 227, 0.16)',
+                  background: 'rgba(2, 132, 199, 0.05)',
+                  color: '#0284c7',
+                  border: '1.5px solid #bae6fd',
                   whiteSpace: 'nowrap'
                 }}
               >
@@ -269,19 +287,19 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
               gap: '6px',
               fontSize: '0.75rem',
               color: 'var(--text-secondary)',
-              background: 'var(--bg-card)',
+              background: '#ffffff',
               padding: '5px 12px',
               borderRadius: '20px',
-              border: '1px solid var(--border-color)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.02)'
+              border: '1.5px solid var(--border-color)',
+              boxShadow: '0 1px 2px rgba(12, 35, 56, 0.03)'
             }}
           >
-            <Clock size={13} color="#0071e3" />
+            <Clock size={13} color="var(--accent-aqua, #14b8a6)" />
             <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{time}</span>
           </div>
 
           {/* Notifications Center Bell with Dynamic Badge */}
-          <div ref={dropdownRef} style={{ position: 'relative' }}>
+          <div ref={dropdownRef} style={{ position: 'relative', zIndex: showDropdown ? 10000 : 'auto' }}>
             <button
               onClick={() => setShowDropdown(!showDropdown)}
               title="Notifications"
@@ -294,13 +312,13 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                 width: '36px',
                 height: '36px',
                 borderRadius: '50%',
-                background: showDropdown ? 'rgba(0, 113, 227, 0.12)' : 'var(--bg-card)',
-                border: showDropdown ? '1px solid #0071e3' : '1px solid var(--border-color)',
+                background: showDropdown ? 'rgba(2, 132, 199, 0.08)' : 'transparent',
+                border: showDropdown ? '1.5px solid #0284c7' : '1.5px solid var(--border-color)',
                 transition: 'all 0.15s ease',
                 outline: 'none'
               }}
             >
-              <Bell size={17} color={showDropdown ? '#0071e3' : 'var(--text-secondary)'} />
+              <Bell size={17} color={showDropdown ? '#0284c7' : 'var(--text-secondary)'} />
               {unreadCount > 0 && (
                 <span
                   style={{
@@ -339,8 +357,8 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                   borderRadius: '16px',
                   background: 'var(--bg-card)',
                   border: '1px solid var(--border-color)',
-                  boxShadow: '0 16px 40px rgba(0, 0, 0, 0.15)',
-                  zIndex: 1000,
+                  boxShadow: '0 20px 50px rgba(0, 0, 0, 0.22), 0 4px 14px rgba(0, 0, 0, 0.08)',
+                  zIndex: 10001,
                   display: 'flex',
                   flexDirection: 'column',
                   overflow: 'hidden',
@@ -382,7 +400,7 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                         background: 'none',
                         border: 'none',
                         fontSize: '0.72rem',
-                        color: '#0071e3',
+                        color: '#0284c7',
                         fontWeight: 600,
                         cursor: 'pointer',
                         display: 'flex',
@@ -395,19 +413,19 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                   )}
                 </div>
 
-                {/* Filter Tabs */}
+                {/* Filter Tabs (Border-Only Pills) */}
                 <div style={{ display: 'flex', padding: '8px 14px', gap: '6px', borderBottom: '1px solid var(--border-color)', background: 'var(--bg-card)' }}>
                   <button
                     onClick={() => setFilter('all')}
                     style={{
                       padding: '4px 10px',
                       borderRadius: '12px',
-                      border: 'none',
+                      border: filter === 'all' ? '1.5px solid #0284c7' : '1.5px solid transparent',
                       fontSize: '0.72rem',
                       fontWeight: 600,
                       cursor: 'pointer',
-                      background: filter === 'all' ? '#0071e3' : 'transparent',
-                      color: filter === 'all' ? '#fff' : 'var(--text-secondary)'
+                      background: filter === 'all' ? 'rgba(2, 132, 199, 0.08)' : 'transparent',
+                      color: filter === 'all' ? '#0284c7' : 'var(--text-secondary)'
                     }}
                   >
                     All ({notifications.length})
@@ -417,12 +435,12 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                     style={{
                       padding: '4px 10px',
                       borderRadius: '12px',
-                      border: 'none',
+                      border: filter === 'unread' ? '1.5px solid #0284c7' : '1.5px solid transparent',
                       fontSize: '0.72rem',
                       fontWeight: 600,
                       cursor: 'pointer',
-                      background: filter === 'unread' ? '#0071e3' : 'transparent',
-                      color: filter === 'unread' ? '#fff' : 'var(--text-secondary)'
+                      background: filter === 'unread' ? 'rgba(2, 132, 199, 0.08)' : 'transparent',
+                      color: filter === 'unread' ? '#0284c7' : 'var(--text-secondary)'
                     }}
                   >
                     Unread ({unreadCount})
@@ -432,12 +450,12 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                     style={{
                       padding: '4px 10px',
                       borderRadius: '12px',
-                      border: 'none',
+                      border: filter === 'critical' ? '1.5px solid #f43f5e' : '1.5px solid transparent',
                       fontSize: '0.72rem',
                       fontWeight: 600,
                       cursor: 'pointer',
-                      background: filter === 'critical' ? '#ff3b30' : 'transparent',
-                      color: filter === 'critical' ? '#fff' : 'var(--text-secondary)'
+                      background: filter === 'critical' ? 'rgba(244, 63, 94, 0.08)' : 'transparent',
+                      color: filter === 'critical' ? '#e11d48' : 'var(--text-secondary)'
                     }}
                   >
                     Critical ({notifications.filter(n => n.priority === 1).length})
@@ -506,7 +524,7 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                               width: '6px',
                               height: '6px',
                               borderRadius: '50%',
-                              background: '#0071e3',
+                              background: 'var(--accent-primary, #0d9488)',
                               flexShrink: 0,
                               marginTop: '8px'
                             }}
@@ -536,7 +554,7 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: '#0071e3',
+                      color: 'var(--accent-primary, #0d9488)',
                       fontSize: '0.74rem',
                       fontWeight: 600,
                       cursor: 'pointer',
@@ -577,7 +595,8 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                 width: '28px',
                 height: '28px',
                 borderRadius: '50%',
-                background: 'linear-gradient(135deg, #0071e3, #005bb5)',
+                background: 'linear-gradient(135deg, #0284c7, #0369a1)',
+                border: '1.5px solid #bae6fd',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -627,7 +646,7 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
               width: '32px',
               height: '32px',
               borderRadius: '8px',
-              background: activeToast.priority === 1 ? 'rgba(255, 59, 48, 0.12)' : 'rgba(0, 113, 227, 0.1)',
+              background: activeToast.priority === 1 ? 'rgba(255, 59, 48, 0.12)' : 'rgba(13, 148, 136, 0.12)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -649,7 +668,7 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
             <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '3px', lineHeight: 1.35 }}>
               {activeToast.body}
             </p>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '6px', fontSize: '0.7rem', color: '#0071e3', fontWeight: 600 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '6px', fontSize: '0.7rem', color: 'var(--accent-primary, #0d9488)', fontWeight: 600 }}>
               Click to view details <ChevronRight size={11} />
             </div>
           </div>

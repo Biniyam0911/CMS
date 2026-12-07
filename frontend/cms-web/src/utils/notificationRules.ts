@@ -1,4 +1,5 @@
 import { ModuleKey } from '../components/Sidebar';
+import { api } from '../api/apiClient';
 
 export interface NotificationEventDef {
   key: string;
@@ -127,6 +128,42 @@ export const NOTIFICATION_EVENTS: NotificationEventDef[] = [
     targetModule: 'LAB',
     defaultRoles: ['Doctor', 'Nurse', 'LabTechnician', 'Admin', 'SuperAdmin'],
     color: '#059669'
+  },
+  {
+    key: 'LabVerificationReversed',
+    name: 'Lab Result Verification Reversed',
+    category: 'Clinical',
+    description: 'Laboratory verification reversed; order returned to active bench worklist',
+    targetModule: 'LAB',
+    defaultRoles: ['Doctor', 'Nurse', 'LabTechnician', 'Admin', 'SuperAdmin'],
+    color: '#f43f5e'
+  },
+  {
+    key: 'UnassignedLabResult',
+    name: 'LIS Unassigned Sample Alert',
+    category: 'Critical',
+    description: 'Analyzer transmitted results with unassigned barcode/sample ID quarantined in LIS',
+    targetModule: 'LAB',
+    defaultRoles: ['LabTechnician', 'Admin', 'SuperAdmin'],
+    color: '#e11d48'
+  },
+  {
+    key: 'PaymentProofSubmitted',
+    name: 'Telemedicine Payment Proof Uploaded',
+    category: 'Billing',
+    description: 'Patient submitted bank transfer receipt for verification and billing approval',
+    targetModule: 'BILLING',
+    defaultRoles: ['BillingOfficer', 'Admin', 'SuperAdmin'],
+    color: '#0ea5e9'
+  },
+  {
+    key: 'SmsOutbound',
+    name: 'Outbound Patient SMS Notification',
+    category: 'System',
+    description: 'Automated SMS reminder dispatched to patient phone',
+    targetModule: 'SETTINGS',
+    defaultRoles: ['Receptionist', 'Admin', 'SuperAdmin'],
+    color: '#8b5cf6'
   }
 ];
 
@@ -145,7 +182,11 @@ export const DEFAULT_ROLE_RULES: RoleNotificationMatrix = {
   LabOrdered: ['LabTechnician', 'Doctor', 'Nurse', 'Admin', 'SuperAdmin'],
   LabPaid: ['LabTechnician', 'BillingOfficer', 'Nurse', 'Admin', 'SuperAdmin'],
   LabResultSaved: ['Doctor', 'Nurse', 'LabTechnician', 'Admin', 'SuperAdmin'],
-  LabResultApproved: ['Doctor', 'Nurse', 'LabTechnician', 'Admin', 'SuperAdmin']
+  LabResultApproved: ['Doctor', 'Nurse', 'LabTechnician', 'Admin', 'SuperAdmin'],
+  LabVerificationReversed: ['Doctor', 'Nurse', 'LabTechnician', 'Admin', 'SuperAdmin'],
+  UnassignedLabResult: ['LabTechnician', 'Admin', 'SuperAdmin'],
+  PaymentProofSubmitted: ['BillingOfficer', 'Admin', 'SuperAdmin'],
+  SmsOutbound: ['Receptionist', 'Admin', 'SuperAdmin']
 };
 
 const STORAGE_KEY = 'cms_role_notification_rules';
@@ -161,6 +202,25 @@ export function getRoleNotificationRules(): RoleNotificationMatrix {
 export function saveRoleNotificationRules(rules: RoleNotificationMatrix): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(rules));
   window.dispatchEvent(new CustomEvent('cms_notification_rules_changed', { detail: rules }));
+}
+
+export async function initRoleNotificationRules(): Promise<RoleNotificationMatrix> {
+  try {
+    const res: any = await api.get('/notifications/rules');
+    const rawRules = res?.rules ?? res?.Rules ?? (typeof res === 'string' ? res : null);
+    if (rawRules) {
+      const parsed = typeof rawRules === 'string' ? JSON.parse(rawRules) : rawRules;
+      if (typeof parsed === 'object' && parsed !== null) {
+        const merged = { ...DEFAULT_ROLE_RULES, ...parsed };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        window.dispatchEvent(new CustomEvent('cms_notification_rules_changed', { detail: merged }));
+        return merged;
+      }
+    }
+  } catch {
+    // Fallback to local storage or defaults on error/offline
+  }
+  return getRoleNotificationRules();
 }
 
 export function isUserSubscribedToEvent(eventKey: string, userRoles: string[]): boolean {

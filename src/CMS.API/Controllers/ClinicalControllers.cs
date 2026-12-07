@@ -1,7 +1,10 @@
 using CMS.Application.Appointments;
 using CMS.Application.Encounters;
+using CMS.Application.Notifications;
 using CMS.Application.StaffServices;
+using CMS.Domain.Interfaces;
 using CMS.Shared.DTOs;
+using Dapper;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
@@ -72,10 +75,20 @@ public class StaffController : ControllerBase
 public class AppointmentsController : ControllerBase
 {
     private readonly AppointmentService _appointmentService;
+    private readonly IDbConnectionFactory _dbFactory;
+    private readonly SmsGatewayService _smsService;
+    private readonly ILogger<AppointmentsController> _logger;
 
-    public AppointmentsController(AppointmentService appointmentService)
+    public AppointmentsController(
+        AppointmentService appointmentService,
+        IDbConnectionFactory dbFactory,
+        SmsGatewayService smsService,
+        ILogger<AppointmentsController> logger)
     {
         _appointmentService = appointmentService;
+        _dbFactory = dbFactory;
+        _smsService = smsService;
+        _logger = logger;
     }
 
     [HttpPost]
@@ -84,6 +97,54 @@ public class AppointmentsController : ControllerBase
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         var dtoWithTenant = dto with { TenantId = tenantId };
         int appointmentId = await _appointmentService.CreateAppointmentAsync(dtoWithTenant);
+
+        // Automated SMS when holding/scheduling an appointment
+        try
+        {
+            using var conn = _dbFactory.CreateConnection();
+            var patient = await conn.QueryFirstOrDefaultAsync<(string PatientName, string MRN, string? PrimaryPhone)>(@"
+                SELECT LTRIM(RTRIM(FirstName + ' ' + ISNULL(MiddleName + ' ', '') + LastName)) AS PatientName,
+                       ISNULL(MRN, '') AS MRN,
+                       PrimaryPhone
+                FROM Patients WITH (NOLOCK)
+                WHERE Id = @PatientId AND TenantId = @TenantId",
+                new { PatientId = dto.PatientId, TenantId = tenantId });
+
+            if (!string.IsNullOrWhiteSpace(patient.PrimaryPhone))
+            {
+                var doctorName = await conn.QueryFirstOrDefaultAsync<string>(@"
+                    SELECT ISNULL(NULLIF(st.Title, '') + ' ', 'Dr. ') + st.FirstName + ' ' + ISNULL(st.MiddleName + ' ', '') + st.LastName
+                    FROM Doctors d WITH (NOLOCK)
+                    JOIN Staff st WITH (NOLOCK) ON st.Id = d.StaffId
+                    WHERE d.Id = @DoctorId",
+                    new { DoctorId = dto.DoctorId }) ?? "Attending Specialist";
+
+                string reason = string.IsNullOrWhiteSpace(dto.ReasonForVisit) ? "Consultation" : dto.ReasonForVisit.Trim();
+                string dateStr = dto.SlotDateTime.ToString("MMM dd, yyyy");
+                string timeStr = dto.SlotDateTime.ToString("hh:mm tt");
+
+                string smsBody =
+                    $"Hello {patient.PatientName},\n" +
+                    $"Thank you for choosing Huderma Dermatology & Aesthetic Clinic.\n" +
+                    $"Your appointment has been successfully scheduled.\n" +
+                    $"Appointment Details:\n" +
+                    $"Patient Name: {patient.PatientName}\n" +
+                    $"Card Number: {patient.MRN}\n" +
+                    $"Reason For Visit: {reason}\n" +
+                    $"Date: {dateStr}\n" +
+                    $"Time: {timeStr}\n" +
+                    $"Doctor/Specialist: {doctorName}\n" +
+                    $"We look forward to welcoming you.\n" +
+                    $"Thank you for trusting Huderma!";
+
+                await _smsService.SendSmsAsync(tenantId, patient.PrimaryPhone, smsBody, "AppointmentScheduled", dto.PatientId);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to send appointment scheduled SMS for appointment {AppointmentId}", appointmentId);
+        }
+
         return Ok(ApiResponse<object>.Ok(new { AppointmentId = appointmentId }));
     }
 
@@ -118,6 +179,46 @@ public class AppointmentsController : ControllerBase
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         var success = await _appointmentService.UpdateAppointmentStatusAsync(tenantId, id, dto.StatusId, dto.CancelReason);
+
+        if (success && dto.StatusId == 4)
+        {
+            try
+            {
+                using var conn = _dbFactory.CreateConnection();
+                var info = await conn.QueryFirstOrDefaultAsync<(int PatientId, string PatientName, string? PrimaryPhone, DateTime SlotDateTime, string? ReasonForVisit)>(@"
+                    SELECT a.PatientId,
+                           LTRIM(RTRIM(p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName)) AS PatientName,
+                           p.PrimaryPhone,
+                           a.SlotDateTime,
+                           a.ReasonForVisit
+                    FROM Appointments a WITH (NOLOCK)
+                    JOIN Patients p WITH (NOLOCK) ON p.Id = a.PatientId
+                    WHERE a.Id = @AppointmentId AND a.TenantId = @TenantId",
+                    new { AppointmentId = id, TenantId = tenantId });
+
+                if (!string.IsNullOrWhiteSpace(info.PrimaryPhone))
+                {
+                    string reason = string.IsNullOrWhiteSpace(info.ReasonForVisit) ? "Consultation" : info.ReasonForVisit.Trim();
+                    string smsBody =
+                        $"Hello {info.PatientName},\n" +
+                        $"This is to inform you that your appointment at Huderma Dermatology & Aesthetic Clinic has been cancelled.\n" +
+                        $"Appointment Details:\n" +
+                        $"Reson for Visit: {reason}\n" +
+                        $"Date: {info.SlotDateTime:MMM dd, yyyy}\n" +
+                        $"Time: {info.SlotDateTime:hh:mm tt}\n" +
+                        $"If you would like to schedule a new appointment, please contact our team.\n" +
+                        $"Thank you for your understanding.\n" +
+                        $"Huderma Dermatology & Aesthetic Clinic";
+
+                    await _smsService.SendSmsAsync(tenantId, info.PrimaryPhone, smsBody, "AppointmentCancelled", info.PatientId);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to send appointment cancelled SMS for appointment {AppointmentId}", id);
+            }
+        }
+
         return Ok(ApiResponse<object>.Ok(new { Success = success, AppointmentId = id }));
     }
 
@@ -125,7 +226,52 @@ public class AppointmentsController : ControllerBase
     public async Task<IActionResult> Reschedule(int id, [FromBody] RescheduleAppointmentDto dto)
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+
+        // Capture old appointment date/details before rescheduling
+        (int PatientId, string PatientName, string? PrimaryPhone, DateTime OldSlotDateTime, string? ReasonForVisit) prev = default;
+        try
+        {
+            using var conn = _dbFactory.CreateConnection();
+            prev = await conn.QueryFirstOrDefaultAsync<(int PatientId, string PatientName, string? PrimaryPhone, DateTime OldSlotDateTime, string? ReasonForVisit)>(@"
+                SELECT a.PatientId,
+                       LTRIM(RTRIM(p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName)) AS PatientName,
+                       p.PrimaryPhone,
+                       a.SlotDateTime AS OldSlotDateTime,
+                       a.ReasonForVisit
+                FROM Appointments a WITH (NOLOCK)
+                JOIN Patients p WITH (NOLOCK) ON p.Id = a.PatientId
+                WHERE a.Id = @AppointmentId AND a.TenantId = @TenantId",
+                new { AppointmentId = id, TenantId = tenantId });
+        }
+        catch { }
+
         var success = await _appointmentService.RescheduleAppointmentAsync(tenantId, id, dto.NewSlotDateTime, dto.DurationMinutes);
+
+        if (success && !string.IsNullOrWhiteSpace(prev.PrimaryPhone))
+        {
+            try
+            {
+                string reason = string.IsNullOrWhiteSpace(prev.ReasonForVisit) ? "Consultation" : prev.ReasonForVisit.Trim();
+                string smsBody =
+                    $"Hello {prev.PatientName},\n" +
+                    $"Your appointment at Huderma Dermatology & Aesthetic Clinic has been successfully rescheduled.\n" +
+                    $"Updated Appointment Details:\n" +
+                    $"Reson for Visit: {reason}\n" +
+                    $"Previous Date: {prev.OldSlotDateTime:MMM dd, yyyy}\n" +
+                    $"New Date: {dto.NewSlotDateTime:MMM dd, yyyy}\n" +
+                    $"New Time: {dto.NewSlotDateTime:hh:mm tt}\n" +
+                    $"Please take note of your updated appointment schedule.\n" +
+                    $"Thank you for your understanding, and we look forward to seeing you!\n" +
+                    $"Huderma Dermatology & Aesthetic Clinic";
+
+                await _smsService.SendSmsAsync(tenantId, prev.PrimaryPhone, smsBody, "AppointmentRescheduled", prev.PatientId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to send appointment rescheduled SMS for appointment {AppointmentId}", id);
+            }
+        }
+
         return Ok(ApiResponse<object>.Ok(new { Success = success, AppointmentId = id }));
     }
 }

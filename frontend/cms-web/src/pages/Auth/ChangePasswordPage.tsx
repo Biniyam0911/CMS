@@ -145,30 +145,31 @@ export default function ChangePasswordPage({ currentUser }: ChangePasswordPagePr
 
       {/* Target User Identification Card */}
       <div style={{
-        background: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)',
-        border: '1px solid #bae6fd',
-        borderRadius: '12px',
-        padding: '18px 20px',
+        background: 'rgba(240, 249, 255, 0.75)',
+        backdropFilter: 'blur(16px)',
+        border: '1px solid rgba(186, 230, 253, 0.8)',
+        borderRadius: '16px',
+        padding: '18px 22px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: '16px',
-        boxShadow: '0 2px 8px rgba(2, 132, 199, 0.08)'
+        boxShadow: '0 8px 30px -10px rgba(2, 132, 199, 0.12)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <div style={{
             width: '48px',
             height: '48px',
-            borderRadius: '50%',
-            background: '#0284c7',
+            borderRadius: '12px',
+            background: 'linear-gradient(135deg, #0284c7, #06b6d4)',
             color: '#ffffff',
             fontWeight: 800,
             fontSize: '1.1rem',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            boxShadow: '0 2px 6px rgba(2, 132, 199, 0.3)'
+            boxShadow: '0 4px 14px rgba(2, 132, 199, 0.25)'
           }}>
             {username.substring(0, 2).toUpperCase()}
           </div>
@@ -180,19 +181,20 @@ export default function ChangePasswordPage({ currentUser }: ChangePasswordPagePr
               <span style={{
                 fontSize: '0.72rem',
                 fontWeight: 700,
-                padding: '2px 8px',
-                borderRadius: '12px',
-                background: '#0284c7',
-                color: '#ffffff'
+                padding: '2px 10px',
+                borderRadius: '10px',
+                background: 'rgba(2, 132, 199, 0.1)',
+                color: '#0284c7',
+                border: '1px solid rgba(2, 132, 199, 0.25)'
               }}>
                 @{username}
               </span>
               <span style={{
                 fontSize: '0.7rem',
                 fontWeight: 600,
-                padding: '2px 8px',
-                borderRadius: '12px',
-                background: '#ffffff',
+                padding: '2px 10px',
+                borderRadius: '10px',
+                background: 'rgba(255, 255, 255, 0.9)',
                 color: '#0369a1',
                 border: '1px solid #bae6fd'
               }}>
@@ -212,10 +214,11 @@ export default function ChangePasswordPage({ currentUser }: ChangePasswordPagePr
           fontSize: '0.75rem',
           fontWeight: 700,
           color: '#0284c7',
-          background: 'rgba(255, 255, 255, 0.7)',
-          padding: '6px 12px',
-          borderRadius: '8px',
-          border: '1px solid #bae6fd'
+          background: 'rgba(255, 255, 255, 0.85)',
+          backdropFilter: 'blur(8px)',
+          padding: '6px 14px',
+          borderRadius: '10px',
+          border: '1px solid rgba(186, 230, 253, 0.8)'
         }}>
           <ShieldCheck size={16} color="#0284c7" />
           <span>Active Session Verified</span>
@@ -225,7 +228,7 @@ export default function ChangePasswordPage({ currentUser }: ChangePasswordPagePr
       {/* Main Content Grid: Form + Requirements Guide */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
         {/* Left Card: Password Change Form */}
-        <div className="glass-panel" style={{ padding: '24px', background: '#ffffff', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+        <div className="glass-panel" style={{ padding: '26px', background: 'rgba(255, 255, 255, 0.88)', backdropFilter: 'blur(16px)', borderRadius: '16px', border: '1px solid rgba(186, 230, 253, 0.8)', boxShadow: '0 10px 30px -10px rgba(2, 132, 199, 0.1)' }}>
           <h2 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Lock size={18} color="#0284c7" />
             Enter Account Credentials
@@ -456,7 +459,7 @@ export default function ChangePasswordPage({ currentUser }: ChangePasswordPagePr
         {/* Right Card: Security & Verification Checklist */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {/* Real-time Requirements Checklist */}
-          <div className="glass-panel" style={{ padding: '20px', background: '#fdfcf9', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+          <div className="glass-panel" style={{ padding: '22px', background: 'rgba(255, 255, 255, 0.88)', backdropFilter: 'blur(16px)', borderRadius: '16px', border: '1px solid rgba(186, 230, 253, 0.8)', boxShadow: '0 10px 30px -10px rgba(2, 132, 199, 0.1)' }}>
             <h3 style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Sparkles size={16} color="#0284c7" />
               Password Requirements
@@ -514,7 +517,7 @@ export default function ChangePasswordPage({ currentUser }: ChangePasswordPagePr
           </div>
 
           {/* Security Best Practices Notice */}
-          <div className="glass-panel" style={{ padding: '18px', background: '#ffffff', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+          <div className="glass-panel" style={{ padding: '20px', background: 'rgba(255, 255, 255, 0.88)', backdropFilter: 'blur(16px)', borderRadius: '16px', border: '1px solid rgba(186, 230, 253, 0.8)', boxShadow: '0 10px 30px -10px rgba(2, 132, 199, 0.1)' }}>
             <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '8px' }}>
               Clinic Security Best Practices
             </h4>

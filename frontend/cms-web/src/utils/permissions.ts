@@ -24,22 +24,22 @@ export const DEFAULT_ROLE_PERMISSIONS: RolePermissionMap = {
   SuperAdmin: [
     'DASHBOARD', 'PATIENTS', 'TRIAGE', 'EMR', 'FACIAL', 'COSMETICS', 'ANC', 'INPATIENT', 'APPOINTMENTS', 'QUEUE', 'TELEMED',
     'LAB', 'PHARMACY', 'BILLING', 'PAYROLL', 'REPORTS', 'REPORT_BUILDER',
-    'REPORT_SALES', 'REPORT_COSMETICS_SALES', 'REPORT_FACIAL_PLC', 'REPORT_FACIAL_OTHER', 'REPORT_AGE_STRATIFIED', 'REPORT_SEX_STRATIFIED', 'REPORT_DOCTOR_PERFORMANCE', 'REPORT_DIAGNOSIS', 'REPORT_PROCEDURE',
+    'REPORT_SALES', 'REPORT_COSMETICS_SALES', 'REPORT_LAB_SALES', 'REPORT_FACIAL_PLC', 'REPORT_FACIAL_OTHER', 'REPORT_AGE_STRATIFIED', 'REPORT_SEX_STRATIFIED', 'REPORT_DOCTOR_PERFORMANCE', 'REPORT_DIAGNOSIS', 'REPORT_PROCEDURE',
     'REPORT_MY_PATIENT_SUMMARY', 'REPORT_NURSE_ORDERS',
     'PATIENT_PORTAL', 'SERVICE_MGMT', 'USER_MGMT', 'AUDIT_LOG', 'MODULE_MGMT', 'API_MGMT',
-    'SETTINGS', 'APPEARANCE', 'INTEGRATIONS'
+    'SETTINGS', 'APPEARANCE', 'INTEGRATIONS', 'SMS_MESSAGING'
   ],
   Admin: [
     'DASHBOARD', 'PATIENTS', 'TRIAGE', 'EMR', 'FACIAL', 'COSMETICS', 'ANC', 'INPATIENT', 'APPOINTMENTS', 'QUEUE', 'TELEMED',
     'LAB', 'PHARMACY', 'BILLING', 'PAYROLL', 'REPORTS', 'REPORT_BUILDER',
-    'REPORT_SALES', 'REPORT_COSMETICS_SALES', 'REPORT_FACIAL_PLC', 'REPORT_FACIAL_OTHER', 'REPORT_AGE_STRATIFIED', 'REPORT_SEX_STRATIFIED', 'REPORT_DOCTOR_PERFORMANCE', 'REPORT_DIAGNOSIS', 'REPORT_PROCEDURE',
+    'REPORT_SALES', 'REPORT_COSMETICS_SALES', 'REPORT_LAB_SALES', 'REPORT_FACIAL_PLC', 'REPORT_FACIAL_OTHER', 'REPORT_AGE_STRATIFIED', 'REPORT_SEX_STRATIFIED', 'REPORT_DOCTOR_PERFORMANCE', 'REPORT_DIAGNOSIS', 'REPORT_PROCEDURE',
     'REPORT_MY_PATIENT_SUMMARY', 'REPORT_NURSE_ORDERS',
-    'SERVICE_MGMT', 'USER_MGMT', 'AUDIT_LOG', 'SETTINGS', 'APPEARANCE', 'INTEGRATIONS'
+    'SERVICE_MGMT', 'USER_MGMT', 'AUDIT_LOG', 'SETTINGS', 'APPEARANCE', 'INTEGRATIONS', 'SMS_MESSAGING'
   ],
   Doctor: [
     'DASHBOARD', 'PATIENTS', 'TRIAGE', 'EMR', 'FACIAL', 'COSMETICS', 'ANC', 'INPATIENT', 'APPOINTMENTS', 'QUEUE', 'TELEMED',
     'LAB', 'PHARMACY', 'PAYROLL', 'REPORTS',
-    'REPORT_COSMETICS_SALES', 'REPORT_FACIAL_PLC', 'REPORT_FACIAL_OTHER', 'REPORT_AGE_STRATIFIED', 'REPORT_SEX_STRATIFIED', 'REPORT_DOCTOR_PERFORMANCE', 'REPORT_DIAGNOSIS', 'REPORT_PROCEDURE',
+    'REPORT_COSMETICS_SALES', 'REPORT_LAB_SALES', 'REPORT_FACIAL_PLC', 'REPORT_FACIAL_OTHER', 'REPORT_AGE_STRATIFIED', 'REPORT_SEX_STRATIFIED', 'REPORT_DOCTOR_PERFORMANCE', 'REPORT_DIAGNOSIS', 'REPORT_PROCEDURE',
     'REPORT_MY_PATIENT_SUMMARY', 'REPORT_NURSE_ORDERS'
   ],
   Nurse: [
@@ -50,15 +50,15 @@ export const DEFAULT_ROLE_PERMISSIONS: RolePermissionMap = {
     'DASHBOARD', 'PATIENTS', 'LAB', 'QUEUE', 'INTEGRATIONS', 'REPORT_NURSE_ORDERS'
   ],
   Pharmacist: [
-    'DASHBOARD', 'PATIENTS', 'PHARMACY', 'COSMETICS', 'BILLING', 'QUEUE', 'REPORTS', 'REPORT_COSMETICS_SALES'
+    'DASHBOARD', 'PATIENTS', 'PHARMACY', 'COSMETICS', 'BILLING', 'QUEUE', 'REPORTS', 'REPORT_COSMETICS_SALES', 'REPORT_LAB_SALES'
   ],
   BillingOfficer: [
     'DASHBOARD', 'PATIENTS', 'FACIAL', 'COSMETICS', 'BILLING', 'PAYROLL', 'QUEUE', 'REPORTS',
-    'REPORT_SALES', 'REPORT_COSMETICS_SALES', 'REPORT_FACIAL_PLC', 'REPORT_FACIAL_OTHER'
+    'REPORT_SALES', 'REPORT_COSMETICS_SALES', 'REPORT_LAB_SALES', 'REPORT_FACIAL_PLC', 'REPORT_FACIAL_OTHER'
   ],
   Receptionist: [
     'DASHBOARD', 'PATIENTS', 'TRIAGE', 'FACIAL', 'COSMETICS', 'APPOINTMENTS', 'QUEUE', 'BILLING', 'REPORTS',
-    'REPORT_SALES', 'REPORT_COSMETICS_SALES', 'REPORT_FACIAL_PLC', 'REPORT_FACIAL_OTHER', 'REPORT_SEX_STRATIFIED'
+    'REPORT_SALES', 'REPORT_COSMETICS_SALES', 'REPORT_LAB_SALES', 'REPORT_FACIAL_PLC', 'REPORT_FACIAL_OTHER', 'REPORT_SEX_STRATIFIED'
   ],
   Radiologist: [
     'DASHBOARD', 'PATIENTS', 'EMR', 'QUEUE', 'REPORTS',
@@ -74,10 +74,12 @@ export const PERMISSION_STORAGE_KEY = 'role_permissions_v1';
 
 export function getRolePermissions(): RolePermissionMap {
   try {
-    const saved = localStorage.getItem(PERMISSION_STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      return { ...DEFAULT_ROLE_PERMISSIONS, ...parsed };
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem(PERMISSION_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return { ...DEFAULT_ROLE_PERMISSIONS, ...parsed };
+      }
     }
   } catch (err) {
     console.error('Error loading role permissions from cache:', err);
@@ -127,24 +129,84 @@ export async function saveRolePermissions(perms: RolePermissionMap): Promise<voi
   }
 }
 
-export function hasModuleAccess(userRoles: string[] = [], moduleKey: ModuleKey): boolean {
-  if (!userRoles || userRoles.length === 0) return false;
+export function hasModuleAccess(userRoles: any = [], moduleKey: ModuleKey): boolean {
+  if (!Array.isArray(userRoles) || userRoles.length === 0) return false;
+  const safeRoles = userRoles.filter((r): r is string => typeof r === 'string' && r.trim().length > 0);
+  if (safeRoles.length === 0) return false;
   
   // Everyone has access to change their own password
   if (moduleKey === 'CHANGE_PASSWORD') return true;
 
   // SuperAdmin has access to all modules
-  if (userRoles.some(r => r.trim().toLowerCase() === 'superadmin')) return true;
+  if (safeRoles.some(r => r.trim().toLowerCase() === 'superadmin')) return true;
 
-  const permissions = getRolePermissions();
-  for (const rawRole of userRoles) {
+  const rolePerms = getRolePermissions();
+  for (const rawRole of safeRoles) {
     const role = rawRole.trim();
-    // Check direct match or case-insensitive match in permission keys
-    const matchKey = Object.keys(permissions).find(k => k.toLowerCase() === role.toLowerCase()) || role;
-    const allowed = permissions[matchKey];
-    if (allowed && allowed.includes(moduleKey)) {
-      return true;
+    // Direct match or case-insensitive match among role permission keys
+    const matchKey = Object.prototype.hasOwnProperty.call(rolePerms, role)
+      ? role
+      : Object.keys(rolePerms).find(k => k.toLowerCase() === role.toLowerCase());
+    if (matchKey && Object.prototype.hasOwnProperty.call(rolePerms, matchKey)) {
+      const allowed = rolePerms[matchKey];
+      if (Array.isArray(allowed) && allowed.includes(moduleKey)) {
+        return true;
+      }
     }
   }
   return false;
 }
+
+export type DashboardWidgetKey =
+  | 'CARD_ACTIVE_PATIENTS'
+  | 'CARD_MALE_PATIENTS'
+  | 'CARD_FEMALE_PATIENTS'
+  | 'CARD_APPOINTMENTS'
+  | 'CARD_LAB_ORDERS'
+  | 'CARD_TODAY_REVENUE'
+  | 'CHART_REVENUE_TREND'
+  | 'TABLE_LIVE_QUEUE'
+  | 'CHART_GENDER_RATIO'
+  | 'CHART_BEST_PERFORMING'
+  | 'CHART_VISIT_GROWTH'
+  | 'CHART_SYSTEM_PERFORMANCE'
+  | 'CHART_INCOME_GROWTH'
+  | 'PANEL_DIAGNOSTICS';
+
+export const WIDGET_REQUIRED_PERMISSIONS: Record<DashboardWidgetKey, ModuleKey[]> = {
+  CARD_ACTIVE_PATIENTS: ['PATIENTS'],
+  CARD_MALE_PATIENTS: ['PATIENTS'],
+  CARD_FEMALE_PATIENTS: ['PATIENTS'],
+  CARD_APPOINTMENTS: ['APPOINTMENTS'],
+  CARD_LAB_ORDERS: ['LAB'],
+  CARD_TODAY_REVENUE: ['BILLING', 'REPORT_SALES'],
+  CHART_REVENUE_TREND: ['BILLING', 'REPORT_SALES'],
+  TABLE_LIVE_QUEUE: ['QUEUE', 'TRIAGE'],
+  CHART_GENDER_RATIO: ['PATIENTS', 'REPORT_SEX_STRATIFIED'],
+  CHART_BEST_PERFORMING: ['BILLING', 'REPORT_SALES', 'REPORTS'],
+  CHART_VISIT_GROWTH: ['EMR', 'REPORTS'],
+  CHART_SYSTEM_PERFORMANCE: ['SETTINGS', 'MODULE_MGMT', 'AUDIT_LOG'],
+  CHART_INCOME_GROWTH: ['BILLING', 'REPORT_SALES'],
+  PANEL_DIAGNOSTICS: ['SETTINGS', 'API_MGMT', 'AUDIT_LOG']
+};
+
+export function hasWidgetAccess(userRoles: any = [], widgetKey: any): boolean {
+  // 1. First validate widgetKey
+  if (!widgetKey || typeof widgetKey !== 'string' || !Object.prototype.hasOwnProperty.call(WIDGET_REQUIRED_PERMISSIONS, widgetKey)) {
+    return false;
+  }
+
+  // 2. Validate and sanitize userRoles
+  if (!Array.isArray(userRoles) || userRoles.length === 0) return false;
+  const safeRoles = userRoles.filter((r): r is string => typeof r === 'string' && r.trim().length > 0);
+  if (safeRoles.length === 0) return false;
+
+  // 3. SuperAdmin check (using safeRoles, strictly after validating widgetKey)
+  if (safeRoles.some(r => r.trim().toLowerCase() === 'superadmin')) return true;
+
+  // 4. Module check
+  const requiredModules = WIDGET_REQUIRED_PERMISSIONS[widgetKey as DashboardWidgetKey];
+  if (!Array.isArray(requiredModules)) return false;
+  return requiredModules.some(modKey => hasModuleAccess(safeRoles, modKey));
+}
+

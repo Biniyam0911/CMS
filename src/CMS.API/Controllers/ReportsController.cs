@@ -970,4 +970,65 @@ public class ReportsController : ControllerBase
 
         return Ok(ApiResponse<object>.Ok(rows));
     }
+
+    [HttpGet("laboratory-sales")]
+    public async Task<IActionResult> GetLaboratorySalesReport(
+        [FromQuery] DateTime? dateFrom = null,
+        [FromQuery] DateTime? dateTo = null,
+        [FromQuery] string? receptionist = null)
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        using var conn = _dbFactory.CreateConnection();
+        var sql = @"
+            SELECT
+                i.InvoiceNumber AS InvoiceNo,
+                ISNULL(p.MRN, '') AS MRN,
+                ISNULL(p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName, 'Patient') AS PatientName,
+                ii.Description AS TestName,
+                ISNULL(ii.Quantity, 1) AS Quantity,
+                ISNULL(ii.UnitPrice, 0) AS UnitPrice,
+                ISNULL(ii.Total, 0) AS TotalPrice,
+                FORMAT(CAST(i.IssueDate AS DATE), 'yyyy-MM-dd') AS IssueDate,
+                FORMAT(i.IssueDate, 'HH:mm') AS IssueTime,
+                ISNULL(u.FirstName + ' ' + u.LastName, ISNULL(u.Username, 'Reception Staff')) AS Receptionist,
+                ISNULL(NULLIF(doc.Title, '') + ' ', 'Dr. ') + doc.FirstName + ' ' + doc.LastName AS DoctorName,
+                CASE i.StatusId
+                    WHEN 1 THEN 'Draft'
+                    WHEN 2 THEN 'Issued'
+                    WHEN 3 THEN 'PartiallyPaid'
+                    WHEN 4 THEN 'Paid'
+                    WHEN 5 THEN 'Void'
+                    ELSE ISNULL(st.Name, 'Paid') END AS Status
+            FROM InvoiceItems ii WITH (NOLOCK)
+            JOIN Invoices i WITH (NOLOCK) ON i.Id = ii.InvoiceId
+            LEFT JOIN Services s2 WITH (NOLOCK) ON s2.Name = ii.Description
+            LEFT JOIN Patients p WITH (NOLOCK) ON p.Id = i.PatientId
+            LEFT JOIN InvoiceStatuses st WITH (NOLOCK) ON st.Id = i.StatusId
+            LEFT JOIN Users u WITH (NOLOCK) ON u.Id = i.CreatedBy
+            LEFT JOIN Doctors d WITH (NOLOCK) ON d.Id = i.DoctorId
+            LEFT JOIN Staff doc WITH (NOLOCK) ON doc.Id = d.StaffId
+            WHERE i.TenantId = @TenantId
+              AND (ii.ItemType = 2 OR s2.Category = 'Laboratory')
+              AND i.TotalAmount > 0
+              AND i.StatusId <> 5
+              AND NOT EXISTS (
+                  SELECT 1 FROM Payments pm WITH (NOLOCK)
+                  WHERE pm.InvoiceId = i.Id
+                    AND (pm.PaymentMethod = 4 OR pm.Reference LIKE '%Waiv%' OR pm.Reference LIKE '%Free%')
+              )
+              AND (@DateFrom IS NULL OR CAST(i.IssueDate AS DATE) >= @DateFrom)
+              AND (@DateTo IS NULL OR CAST(i.IssueDate AS DATE) <= @DateTo)
+              AND (@Receptionist IS NULL OR @Receptionist = 'ALL' OR u.Username = @Receptionist OR ISNULL(u.FirstName + ' ' + u.LastName, '') = @Receptionist)
+            ORDER BY i.IssueDate DESC, i.Id DESC, ii.Id ASC";
+
+        var rows = await conn.QueryAsync<dynamic>(sql, new
+        {
+            TenantId = tenantId,
+            DateFrom = dateFrom?.Date,
+            DateTo = dateTo?.Date,
+            Receptionist = string.IsNullOrWhiteSpace(receptionist) || receptionist == "ALL" ? null : receptionist
+        });
+
+        return Ok(ApiResponse<object>.Ok(rows));
+    }
 }

@@ -806,31 +806,33 @@ export default function FacialPage() {
       }}>
 
         {/* Tab Header bar with "Client Registration and View" style */}
-        <div style={{
-          background: '#f3f4f6',
-          borderBottom: '1px solid #d1d5db',
-          padding: '8px 14px 0 14px',
+        <div role="tablist" style={{
+          background: 'transparent',
+          borderBottom: '1px solid var(--border-color, #d1d5db)',
+          padding: '10px 14px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center'
         }}>
-          <div style={{ display: 'flex', gap: '4px' }}>
-            <div
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              role="tab"
+              aria-selected={activeTab === 'register'}
               onClick={() => setActiveTab('register')}
+              className={activeTab === 'register' ? 'btn-primary' : 'btn-secondary'}
               style={{
-                background: activeTab === 'register' ? '#ffffff' : '#e5e7eb',
-                border: '1px solid #d1d5db',
-                borderBottom: activeTab === 'register' ? '1px solid #ffffff' : '1px solid #d1d5db',
-                borderRadius: '6px 6px 0 0',
+                borderRadius: '10px',
+                background: 'transparent',
+                border: activeTab === 'register' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+                boxShadow: activeTab === 'register' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+                color: activeTab === 'register' ? '#0284c7' : 'var(--text-secondary, #4b5563)',
                 padding: '7px 16px',
                 fontSize: '0.85rem',
-                fontWeight: 600,
-                color: activeTab === 'register' ? '#111827' : '#4b5563',
+                fontWeight: activeTab === 'register' ? 700 : 600,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '8px',
-                marginBottom: '-1px'
+                gap: '8px'
               }}
             >
               <span>Client Registration and View</span>
@@ -847,32 +849,34 @@ export default function FacialPage() {
               >
                 ×
               </span>
-            </div>
+            </button>
 
-            <div
+            <button
+              role="tab"
+              aria-selected={activeTab === 'view'}
               onClick={() => setActiveTab('view')}
+              className={activeTab === 'view' ? 'btn-primary' : 'btn-secondary'}
               style={{
-                background: activeTab === 'view' ? '#ffffff' : '#e5e7eb',
-                border: '1px solid #d1d5db',
-                borderBottom: activeTab === 'view' ? '1px solid #ffffff' : '1px solid #d1d5db',
-                borderRadius: '6px 6px 0 0',
+                borderRadius: '10px',
+                background: 'transparent',
+                border: activeTab === 'view' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+                boxShadow: activeTab === 'view' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+                color: activeTab === 'view' ? '#0284c7' : 'var(--text-secondary, #4b5563)',
                 padding: '7px 16px',
                 fontSize: '0.85rem',
-                fontWeight: 600,
-                color: activeTab === 'view' ? '#111827' : '#4b5563',
+                fontWeight: activeTab === 'view' ? 700 : 600,
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '8px',
-                marginBottom: '-1px'
+                gap: '8px'
               }}
             >
               <FileText size={14} color="#6b7280" />
               <span>All Registered Transactions ({registrations.length})</span>
-            </div>
+            </button>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '0.74rem', color: '#6b7280', fontWeight: 600 }}>
               Facial Aesthetics Module
             </span>
@@ -880,15 +884,14 @@ export default function FacialPage() {
               type="button"
               onClick={loadRegistrations}
               title="Refresh Records"
+              className="btn-secondary"
               style={{
-                background: 'none',
-                border: '1px solid #d1d5db',
-                borderRadius: '6px',
+                background: 'transparent',
+                borderRadius: '10px',
                 padding: '4px 8px',
                 cursor: 'pointer',
                 display: 'flex',
-                alignItems: 'center',
-                color: '#4b5563'
+                alignItems: 'center'
               }}
             >
               <RefreshCw size={13} className={loadingList ? 'animate-spin' : ''} />
@@ -1559,18 +1562,19 @@ export default function FacialPage() {
                     setPayReference('Waived / Free Service');
                     setIsWaived(true);
                   }}
+                  className="btn-secondary"
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
                     justifyContent: 'center',
                     padding: '8px 14px',
-                    borderRadius: '6px',
+                    borderRadius: '10px',
                     fontSize: '0.82rem',
                     fontWeight: 700,
-                    background: payMethod === '4' ? '#f59e0b' : '#fffbeb',
-                    border: '1px solid #f59e0b',
-                    color: payMethod === '4' ? '#ffffff' : '#92400e',
+                    background: 'transparent',
+                    border: '1.5px dotted #f59e0b',
+                    color: '#d97706',
                     cursor: 'pointer',
                     width: '100%'
                   }}
@@ -1583,18 +1587,16 @@ export default function FacialPage() {
                   type="button"
                   onClick={handleProcessPayment}
                   disabled={isProcessingPayment}
+                  className="btn-primary"
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '8px',
                     justifyContent: 'center',
                     padding: '11px 18px',
-                    borderRadius: '7px',
+                    borderRadius: '10px',
                     fontSize: '0.88rem',
                     fontWeight: 700,
-                    background: '#059669',
-                    border: 'none',
-                    color: '#ffffff',
                     cursor: isProcessingPayment ? 'not-allowed' : 'pointer',
                     width: '100%'
                   }}
@@ -1608,18 +1610,16 @@ export default function FacialPage() {
                     type="button"
                     onClick={handleSignFiscalReceipt}
                     disabled={isSigningFiscal || !settledInvoice}
+                    className="btn-secondary"
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',
                       justifyContent: 'center',
                       padding: '9px 14px',
-                      borderRadius: '6px',
+                      borderRadius: '10px',
                       fontSize: '0.8rem',
                       fontWeight: 700,
-                      background: '#ecfdf5',
-                      border: '1px solid #10b981',
-                      color: '#047857',
                       cursor: !settledInvoice ? 'not-allowed' : 'pointer',
                       opacity: !settledInvoice ? 0.6 : 1
                     }}
@@ -1631,18 +1631,16 @@ export default function FacialPage() {
                   <button
                     type="button"
                     onClick={handlePrintReceipt}
+                    className="btn-secondary"
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       gap: '6px',
                       justifyContent: 'center',
                       padding: '9px 14px',
-                      borderRadius: '6px',
+                      borderRadius: '10px',
                       fontSize: '0.8rem',
                       fontWeight: 600,
-                      background: '#f8fafc',
-                      border: '1px solid #cbd5e1',
-                      color: '#334155',
                       cursor: 'pointer'
                     }}
                   >
@@ -1664,26 +1662,16 @@ export default function FacialPage() {
                 <button
                   type="button"
                   onClick={handleClearForm}
+                  className="btn-secondary"
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
-                    background: '#ffffff',
-                    border: '1px solid #d1d5db',
-                    borderRadius: '6px',
+                    borderRadius: '10px',
                     padding: '9px 32px',
                     fontSize: '0.88rem',
                     fontWeight: 600,
-                    color: '#374151',
-                    cursor: 'pointer',
-                    boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                    transition: 'all 0.15s ease'
-                  }}
-                  onMouseOver={(e) => {
-                    e.currentTarget.style.background = '#f3f4f6';
-                  }}
-                  onMouseOut={(e) => {
-                    e.currentTarget.style.background = '#ffffff';
+                    cursor: 'pointer'
                   }}
                 >
                   <RotateCcw size={15} /> Clear Form

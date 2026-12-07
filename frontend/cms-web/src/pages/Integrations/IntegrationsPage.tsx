@@ -13,8 +13,8 @@ export default function IntegrationsPage() {
   }, []);
 
   const defaultIntegrations = [
+    { code: 'AFROMESSAGE', name: 'AfroMessage SMS Gateway', type: 'SMS', status: 'Unknown', active: false, config: 'Configure API Token & Sender ID' },
     { code: 'SMTP', name: 'Standard SMTP Mailer', type: 'Email', status: 'Healthy', active: true, config: 'Host: localhost, Port: 25' },
-    { code: 'AFRICASTALKING', name: "Africa's Talking SMS Gateway", type: 'SMS', status: 'Healthy', active: true, config: 'ApiKey: at_live_89421' },
     { code: 'HL7_TCP', name: 'HL7 MLLP Analyzer Feeds (Port 2575)', type: 'LabInstrument', status: 'Healthy', active: true, config: 'TCP Port: 2575, MLLP Framing' },
     { code: 'ASTM_TCP', name: 'ASTM E1381 Analyzer Feeds (Port 2576)', type: 'LabInstrument', status: 'Healthy', active: true, config: 'TCP Port: 2576, Serial/Ethernet' },
     { code: 'OPENAI', name: 'OpenAI Clinical Assistant & Summarizer', type: 'AI', status: 'Healthy', active: true, config: 'ApiKey: sk-proj-123' },
@@ -28,6 +28,17 @@ export default function IntegrationsPage() {
   const [configText, setConfigText] = useState('');
   const [isEnabled, setIsEnabled] = useState(false);
 
+  // AfroMessage Specific Config Modal State
+  const [showAfroModal, setShowAfroModal] = useState(false);
+  const [afroConfig, setAfroConfig] = useState<any>(null);
+  const [afroEnabled, setAfroEnabled] = useState(true);
+  const [afroToken, setAfroToken] = useState('');
+  const [afroIdentifierId, setAfroIdentifierId] = useState('');
+  const [afroSenderName, setAfroSenderName] = useState('');
+  const [afroCallbackUrl, setAfroCallbackUrl] = useState('');
+  const [savingAfro, setSavingAfro] = useState(false);
+  const [afroError, setAfroError] = useState<string | null>(null);
+
   // SMS Logs State
   const [smsLogs, setSmsLogs] = useState<any[]>([]);
   const [smsLogsLoading, setSmsLogsLoading] = useState(false);
@@ -39,20 +50,40 @@ export default function IntegrationsPage() {
   const [isSendingTestSms, setIsSendingTestSms] = useState(false);
   const [testSmsResult, setTestSmsResult] = useState<{ success: boolean; msg: string } | null>(null);
 
+  const fetchAfroConfig = async () => {
+    try {
+      const cfg: any = await api.get('/sms/config');
+      const data = cfg?.data || cfg?.Data || cfg;
+      if (data) {
+        setAfroConfig(data);
+        setAfroEnabled(Boolean(data.isEnabled ?? data.IsEnabled));
+        setAfroIdentifierId(data.identifierId ?? data.IdentifierId ?? '');
+        setAfroSenderName(data.senderName ?? data.SenderName ?? '');
+        setAfroCallbackUrl(data.callbackUrl ?? data.CallbackUrl ?? '');
+      }
+    } catch (err) {
+      console.error('Failed to load AfroMessage config:', err);
+    }
+  };
+
   useEffect(() => {
     const fetchIntegrations = async () => {
       try {
         setLoading(true);
-        const data = await api.get<any[]>('/integrations');
+        const res: any = await api.get<any[]>('/integrations');
+        const data = Array.isArray(res) ? res : (res?.data || res?.Data || []);
         if (data && data.length > 0) {
           const mapped = data.map((it: any) => ({
-            code: it.integrationType || it.IntegrationType || it.providerName || 'CUSTOM',
-            name: it.providerName || it.ProviderName || 'Integration Provider',
-            type: it.integrationType || it.IntegrationType || 'General',
-            status: it.isEnabled !== false ? 'Healthy' : 'Disabled',
+            code: it.providerCode || it.ProviderCode || it.integrationType || 'CUSTOM',
+            name: it.displayName || it.DisplayName || it.providerName || 'Integration Provider',
+            type: it.providerType || it.ProviderType || it.integrationType || 'General',
+            status: it.healthStatus || it.HealthStatus || (it.isEnabled !== false ? 'Healthy' : 'Disabled'),
             active: Boolean(it.isEnabled !== false),
-            config: it.configJson || it.ConfigJson || 'Config: Enabled'
+            config: it.credentialsJson || it.CredentialsJson || 'Configured'
           }));
+          if (!mapped.some((m: any) => m.code === 'AFROMESSAGE')) {
+            mapped.unshift(defaultIntegrations[0]);
+          }
           setIntegrations(mapped);
         }
       } catch (err) {
@@ -62,6 +93,7 @@ export default function IntegrationsPage() {
       }
     };
     fetchIntegrations();
+    fetchAfroConfig();
     fetchSmsLogs();
   }, []);
 
@@ -75,11 +107,11 @@ export default function IntegrationsPage() {
         id: r.id || r.Id,
         sentAt: r.sentAt || r.SentAt || r.createdAt || r.CreatedAt,
         recipient: r.recipientPhone || r.RecipientPhone || r.phoneNumber || '-',
-        patientName: r.patientName || r.PatientName || 'Unknown',
-        eventType: r.eventType || r.EventType || 'General',
-        messagePreview: (r.messageBody || r.MessageBody || r.message || '').substring(0, 80),
+        patientName: r.patientName || r.PatientName || 'General Recipient',
+        eventType: r.triggerEvent || r.TriggerEvent || r.eventType || 'General',
+        messagePreview: (r.message || r.Message || r.messageBody || '').substring(0, 80),
         status: r.status || r.Status || 'Sent',
-        provider: r.provider || r.Provider || r.gatewayProvider || 'SMS Gateway',
+        provider: r.gatewayProvider || r.GatewayProvider || r.provider || 'AfroMessage',
       })));
     } catch (err: any) {
       setSmsLogsError('Could not load SMS logs. Check API endpoint /sms/logs.');
@@ -89,9 +121,47 @@ export default function IntegrationsPage() {
   };
 
   const handleOpenConfig = (item: any) => {
+    if (item.code === 'AFROMESSAGE') {
+      setAfroToken('');
+      setAfroError(null);
+      if (afroConfig) {
+        setAfroEnabled(Boolean(afroConfig.isEnabled ?? afroConfig.IsEnabled));
+        setAfroIdentifierId(afroConfig.identifierId ?? afroConfig.IdentifierId ?? '');
+        setAfroSenderName(afroConfig.senderName ?? afroConfig.SenderName ?? '');
+        setAfroCallbackUrl(afroConfig.callbackUrl ?? afroConfig.CallbackUrl ?? '');
+      }
+      setShowAfroModal(true);
+      return;
+    }
     setShowConfigModal(item);
     setConfigText(item.config);
     setIsEnabled(item.active);
+  };
+
+  const handleSaveAfroConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setSavingAfro(true);
+      setAfroError(null);
+      await api.post('/sms/config', {
+        isEnabled: afroEnabled,
+        apiToken: afroToken.trim() || null,
+        identifierId: afroIdentifierId.trim(),
+        senderName: afroSenderName.trim(),
+        callbackUrl: afroCallbackUrl.trim()
+      });
+      await fetchAfroConfig();
+      setIntegrations(prev => prev.map(i => i.code === 'AFROMESSAGE' ? {
+        ...i,
+        active: afroEnabled,
+        status: afroEnabled ? 'Healthy' : 'Disabled'
+      } : i));
+      setShowAfroModal(false);
+    } catch (err: any) {
+      setAfroError(err?.response?.data?.message || err?.message || 'Failed to save AfroMessage configuration.');
+    } finally {
+      setSavingAfro(false);
+    }
   };
 
   const handleSaveConfig = async (e: React.FormEvent) => {
@@ -134,19 +204,21 @@ export default function IntegrationsPage() {
       setTestSmsResult(null);
       await api.post('/sms/send', {
         recipientPhone: testPhone.trim(),
-        messageBody: testMessage.trim(),
-        eventType: 'TestMessage',
+        message: testMessage.trim(),
+        triggerEvent: 'TestMessage',
         patientId: null
       });
-      setTestSmsResult({ success: true, msg: `SMS dispatched to ${testPhone} via gateway.` });
+      setTestSmsResult({ success: true, msg: `SMS dispatched to ${testPhone} via AfroMessage.` });
       setTestPhone('');
       setTestMessage('');
-      setTimeout(() => fetchSmsLogs(), 1500);
+      setTimeout(() => fetchSmsLogs(), 1000);
     } catch (err: any) {
-      setTestSmsResult({ success: false, msg: err?.message || 'SMS send failed. Check gateway credentials.' });
+      const errMsg = err?.response?.data?.message || err?.message || 'SMS send failed. Check AfroMessage credentials.';
+      setTestSmsResult({ success: false, msg: errMsg });
+      setTimeout(() => fetchSmsLogs(), 1000);
     } finally {
       setIsSendingTestSms(false);
-      setTimeout(() => setTestSmsResult(null), 5000);
+      setTimeout(() => setTestSmsResult(null), 6000);
     }
   };
 
@@ -340,10 +412,91 @@ export default function IntegrationsPage() {
           </button>
         </form>
         <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: 8 }}>
-          Message will be sent via the configured SMS gateway (Africa's Talking / Ethio Telecom) and logged in the table above.
-          Max 160 characters per message.
+          Message will be sent via the configured AfroMessage SMS gateway and logged in the table above.
         </div>
       </div>
+
+      {/* Modal: Configure AfroMessage SMS Gateway */}
+      {showAfroModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: isMobile ? '8px' : '16px' }}>
+          <div className="glass-panel" style={{ width: '100%', maxWidth: '520px', padding: '28px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <MessageSquare size={18} color="#0071e3" /> Configure AfroMessage SMS Gateway
+              </h3>
+              <button onClick={() => setShowAfroModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><X size={18} /></button>
+            </div>
+
+            {afroError && (
+              <div style={{ padding: '10px 12px', borderRadius: 8, marginBottom: 14, fontSize: '0.78rem', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <AlertCircle size={14} /> {afroError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveAfroConfig} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <input type="checkbox" id="afroActiveCheck" checked={afroEnabled} onChange={e => setAfroEnabled(e.target.checked)} style={{ width: 'auto' }} />
+                <label htmlFor="afroActiveCheck" style={{ fontSize: '0.85rem', fontWeight: 600 }}>Enable AfroMessage SMS Gateway</label>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  API Token (Bearer) {afroConfig?.hasApiToken ? `(Saved: ${afroConfig.apiTokenMasked})` : '*'}
+                </label>
+                <input
+                  type="password"
+                  value={afroToken}
+                  onChange={e => setAfroToken(e.target.value)}
+                  placeholder={afroConfig?.hasApiToken ? 'Leave blank to keep existing token' : 'Paste your AfroMessage API Token'}
+                  required={!afroConfig?.hasApiToken}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>Identifier ID (from)</label>
+                  <input
+                    type="text"
+                    value={afroIdentifierId}
+                    onChange={e => setAfroIdentifierId(e.target.value)}
+                    placeholder="Optional (uses default if empty)"
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>Sender Name (sender)</label>
+                  <input
+                    type="text"
+                    value={afroSenderName}
+                    onChange={e => setAfroSenderName(e.target.value)}
+                    placeholder="e.g. SpecialtyClinic"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>Delivery Callback URL (optional)</label>
+                <input
+                  type="url"
+                  value={afroCallbackUrl}
+                  onChange={e => setAfroCallbackUrl(e.target.value)}
+                  placeholder="https://your-public-domain/api/v1/sms/callback"
+                />
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                  AfroMessage will POST delivery status updates to this webhook endpoint to update SmsOutbox status.
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
+                <button type="button" onClick={() => setShowAfroModal(false)} className="btn-secondary">Cancel</button>
+                <button type="submit" className="btn-primary" disabled={savingAfro}>
+                  {savingAfro ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                  Save AfroMessage Config
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modal: Configure Integration */}
       {showConfigModal && (

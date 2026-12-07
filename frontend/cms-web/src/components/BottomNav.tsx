@@ -65,7 +65,7 @@ export default function BottomNav({
               background: 'none',
               border: 'none',
               cursor: 'pointer',
-              color: isActive ? 'var(--accent-blue, #0071e3)' : 'var(--text-secondary, #6e6e73)',
+              color: isActive ? 'var(--accent-ocean, #0284c7)' : 'var(--text-secondary, #1e3a5f)',
               transition: 'color 0.15s ease'
             }}
           >
@@ -83,10 +83,11 @@ export default function BottomNav({
                   style={{
                     position: 'absolute',
                     top: -4,
-                    width: 4,
-                    height: 4,
+                    width: 5,
+                    height: 5,
                     borderRadius: '50%',
-                    background: 'var(--accent-blue, #0071e3)'
+                    background: 'var(--accent-aqua, #14b8a6)',
+                    boxShadow: '0 0 6px rgba(20, 184, 166, 0.6)'
                   }}
                 />
               )}

@@ -462,11 +462,30 @@ public class SmsLogItemDto
     public string? PatientName { get; set; }
     public string Message { get; set; } = "";
     public string TriggerEvent { get; set; } = "General";
-    public string GatewayProvider { get; set; } = "EthioTelecom";
+    public string GatewayProvider { get; set; } = "AfroMessage";
     public string Status { get; set; } = "Sent";
     public string? ExternalMessageId { get; set; }
     public DateTime SentAt { get; set; }
     public DateTime CreatedAt { get; set; }
+}
+
+public class AfroMessageConfigDto
+{
+    public bool IsEnabled { get; set; }
+    public bool HasApiToken { get; set; }
+    public string ApiTokenMasked { get; set; } = "";
+    public string IdentifierId { get; set; } = "";
+    public string SenderName { get; set; } = "";
+    public string CallbackUrl { get; set; } = "";
+}
+
+public class UpdateAfroMessageConfigDto
+{
+    public bool IsEnabled { get; set; } = true;
+    public string? ApiToken { get; set; }
+    public string IdentifierId { get; set; } = "";
+    public string SenderName { get; set; } = "";
+    public string CallbackUrl { get; set; } = "";
 }
 
 public class TelebirrQrRequestDto

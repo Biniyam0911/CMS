@@ -1,30 +1,54 @@
 :root {
-  /* Apple Design System Theme (macOS / iOS HIG) */
-  --bg-dark: #f5f5f7;
+  /* ========================================================================= */
+  /* ICE BLUE (60%), OCEAN (30%), AQUA GREEN (10%) DESIGN SYSTEM               */
+  /* ========================================================================= */
+  
+  /* 60% ICE BLUE - Canvases, Soft Surfaces & Atmospheric Tints */
+  --bg-dark: #f0f6fa;               /* Refreshing Ice Blue Canvas */
   --bg-sidebar: #ffffff;
   --bg-card: #ffffff;
-  --bg-card-hover: #fbfbfd;
+  --bg-card-hover: #f7fafc;
   --bg-input: #ffffff;
-  --border-color: #e5e5ea;
-  --border-focus: #0071e3;
-  
-  /* Apple HIG System Accents */
-  --accent-cyan: #30b0c7;
-  --accent-blue: #0071e3;
-  --accent-indigo: #5856d6;
-  --accent-emerald: #34c759;
-  --accent-rose: #ff3b30;
-  --accent-amber: #ff9500;
-  --accent-purple: #af52de;
-  
-  /* Apple Neutral Typography */
-  --text-main: #1d1d1f;
-  --text-secondary: #6e6e73;
-  --text-muted: #86868b;
+  --bg-subtle: #e6f2f8;             /* Soft Ice Blue Inset */
+  --bg-ice-glass: rgba(240, 246, 250, 0.85);
 
-  /* Attractive Modern Clinical Typography */
-  --font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-heading: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* 30% OCEAN - Structural Elements, Deep Typography & Foundations */
+  --text-main: #0c2338;             /* Deep Ocean Slate (High Contrast) */
+  --text-secondary: #1e3a5f;        /* Mid Ocean Navy */
+  --text-muted: #5f7a99;            /* Ocean Mist */
+  
+  --border-color: #d4e5f0;          /* Ice-Ocean Boundary */
+  --border-subtle: #e6f0f6;
+  --border-focus: #0284c7;          /* Ocean Azure Focus */
+
+  --accent-ocean: #0284c7;          /* Classic Ocean Azure */
+  --accent-ocean-deep: #0369a1;     /* Deep Ocean Tide */
+  --accent-ocean-navy: #0f2b46;     /* Deep Ocean Abyss */
+  --accent-blue: #0284c7;
+
+  /* 10% AQUA GREEN - Precision Clinical Focal Points, Live Accents & Glows */
+  --accent-aqua: #14b8a6;           /* Precision Aqua Green */
+  --accent-aqua-vibrant: #2dd4bf;   /* Vibrant Aqua */
+  --accent-aqua-subtle: rgba(20, 184, 166, 0.12);
+  --accent-aqua-glow: rgba(20, 184, 166, 0.35);
+  --accent-emerald: #10b981;
+
+  /* Semantic Accents */
+  --accent-rose: #f43f5e;
+  --accent-amber: #f59e0b;
+  --accent-indigo: #6366f1;
+
+  /* Typography */
+  --font-family: 'Urbanist', 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Urbanist', 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Elevation Shadows with subtle Ocean/Ice ambient tint */
+  --shadow-xs: 0 1px 2px 0 rgba(12, 35, 56, 0.04);
+  --shadow-sm: 0 1px 3px 0 rgba(12, 35, 56, 0.06), 0 1px 2px -1px rgba(12, 35, 56, 0.04);
+  --shadow-md: 0 4px 8px -1px rgba(12, 35, 56, 0.06), 0 2px 4px -2px rgba(12, 35, 56, 0.03);
+  --shadow-lg: 0 12px 20px -3px rgba(12, 35, 56, 0.08), 0 4px 6px -4px rgba(12, 35, 56, 0.03);
+  --shadow-ocean-glow: 0 0 16px rgba(2, 132, 199, 0.16);
+  --shadow-aqua-glow: 0 0 16px rgba(20, 184, 166, 0.22);
 }
 
 * {
@@ -40,113 +64,226 @@ body {
   color: var(--text-main);
   font-family: var(--font-family);
   font-size: 0.85rem;
-  line-height: 1.45;
+  line-height: 1.5;
   min-height: 100vh;
   overflow-x: hidden;
+  letter-spacing: -0.01em;
+}
+
+/* Tabular Numerics for precision medical data */
+.tabular-nums,
+.cms-table td,
+.metric-value,
+.kpi-value {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
 }
 
 h1, h2, h3, h4, h5 {
   font-family: var(--font-heading);
   color: var(--text-main);
-  letter-spacing: -0.02em;
-  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-weight: 700;
 }
 
-h1 { font-size: 1.3rem; }
-h2 { font-size: 1.15rem; }
-h3 { font-size: 1.025rem; }
-h4 { font-size: 0.925rem; }
-h5 { font-size: 0.825rem; }
+h1 { font-size: 1.35rem; line-height: 1.25; }
+h2 { font-size: 1.18rem; line-height: 1.3; }
+h3 { font-size: 1.025rem; line-height: 1.35; }
+h4 { font-size: 0.925rem; line-height: 1.4; }
+h5 { font-size: 0.825rem; line-height: 1.4; }
 
-/* Apple Cards & Glass Panels */
+/* ========================================================================= */
+/* LIVELY MODERN CARDS & PANELS (FROSTED GLASS & AMBIENT GRADIENT)          */
+/* ========================================================================= */
 .glass-panel {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03), 0 1px 2px rgba(0, 0, 0, 0.02);
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 249, 254, 0.86) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(212, 229, 240, 0.8);
+  border-radius: var(--card-radius, 12px);
+  box-shadow: 0 1px 3px 0 rgba(12, 35, 56, 0.04), 0 4px 12px -2px rgba(2, 132, 199, 0.05);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
 }
 
-.glass-panel-hover:hover {
-  background: var(--bg-card-hover);
-  border-color: #d2d2d7;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+.glass-panel:hover {
+  border-color: rgba(186, 230, 253, 0.9);
+  box-shadow: 0 4px 16px -2px rgba(2, 132, 199, 0.08), 0 1px 3px 0 rgba(12, 35, 56, 0.03);
 }
 
-/* Apple Buttons */
+.glass-panel-hover:hover,
+.glass-panel[style*="cursor: pointer"]:hover,
+.glass-panel[style*="cursor:pointer"]:hover,
+.glass-panel[role="button"]:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(238, 246, 255, 0.92) 100%);
+  border-color: #7dd3fc;
+  box-shadow: 0 8px 25px -3px rgba(2, 132, 199, 0.14), 0 3px 6px -2px rgba(12, 35, 56, 0.04);
+  transform: translateY(-2px);
+}
+
+/* ========================================================================= */
+/* PREMIUM BORDER-ONLY BUTTONS & TABS (CLEAR BG, 10PX CURVED, DOTTED BORDERS) */
+/* ========================================================================= */
+
+/* Base Button Normalization (Clear bg, curved 10px corners) */
+button:not([class*="sidebar-"]) {
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: 10px;
+  background: transparent;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Primary Button: Clear background, curved 10px corners, light gradient dotted blue border */
 .btn-primary {
-  background: linear-gradient(180deg, #0077ed 0%, #0071e3 100%);
-  color: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  background: transparent;
+  color: var(--accent-ocean, #0284c7);
+  border: 1.5px dotted #38bdf8;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(186, 230, 253, 0.7);
   padding: 7px 16px;
-  border-radius: 8px;
   font-weight: 600;
   font-size: 0.825rem;
   letter-spacing: -0.01em;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  box-shadow: 0 1px 2px rgba(0, 113, 227, 0.2);
+  justify-content: center;
+  gap: 7px;
+  position: relative;
 }
 
 .btn-primary:hover {
-  background: linear-gradient(180deg, #0071e3 0%, #0064cc 100%);
-  box-shadow: 0 2px 8px rgba(0, 113, 227, 0.35);
+  background: rgba(2, 132, 199, 0.08);
+  border-color: #0284c7;
+  color: #0369a1;
+  box-shadow: 0 0 14px rgba(2, 132, 199, 0.25), 0 0 0 1px rgba(2, 132, 199, 0.35);
+  transform: translateY(-0.5px);
 }
 
 .btn-primary:active {
-  transform: scale(0.98);
+  transform: translateY(1px) scale(0.99);
+  background: rgba(2, 132, 199, 0.14);
+  box-shadow: 0 0 4px rgba(2, 132, 199, 0.2);
 }
 
+/* Secondary Button: Clear background, curved 10px corners, light dotted ice-ocean border */
 .btn-secondary {
-  background: #ffffff;
-  color: var(--text-main);
-  border: 1px solid #d2d2d7;
+  background: transparent;
+  color: var(--text-main, #0c2338);
+  border: 1.5px dotted #93c5fd;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(224, 242, 254, 0.8);
   padding: 7px 14px;
-  border-radius: 8px;
-  font-weight: 500;
+  font-weight: 600;
   font-size: 0.825rem;
   letter-spacing: -0.01em;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  transition: all 0.15s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  justify-content: center;
+  gap: 7px;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-secondary:hover {
-  background: #f5f5f7;
-  border-color: #c7c7cc;
+  background: rgba(240, 247, 250, 0.7);
+  border-color: #38bdf8;
+  color: #0284c7;
+  transform: translateY(-0.5px);
+  box-shadow: 0 2px 10px rgba(2, 132, 199, 0.15), 0 0 0 1px rgba(186, 230, 253, 0.8);
 }
 
 .btn-secondary:active {
-  transform: scale(0.98);
+  transform: translateY(1px) scale(0.99);
+  background: #e4f0f7;
 }
 
+/* Danger Button: Crisp Crimson Border-Only */
 .btn-danger {
-  background: rgba(255, 59, 48, 0.1);
-  color: #d70015;
-  border: 1px solid rgba(255, 59, 48, 0.25);
+  background: transparent;
+  color: #e11d48;
+  border: 1.5px dotted #f43f5e;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(254, 205, 211, 0.7);
   padding: 7px 14px;
-  border-radius: 8px;
   font-weight: 600;
   font-size: 0.825rem;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.18s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 .btn-danger:hover {
-  background: rgba(255, 59, 48, 0.16);
-  border-color: rgba(255, 59, 48, 0.4);
+  background: rgba(244, 63, 94, 0.08);
+  border-color: #e11d48;
+  color: #be123c;
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.25), 0 0 0 1px rgba(225, 29, 72, 0.3);
 }
 
-/* Apple Form Inputs */
+.btn-danger:active {
+  transform: translateY(1px);
+}
+
+/* ========================================================================= */
+/* GLOBAL TAB HEADERS DESIGN SYSTEM                                          */
+/* ========================================================================= */
+.tab-btn,
+.cms-tab-item,
+[role="tab"] {
+  background: transparent;
+  color: var(--text-secondary, #1e3a5f);
+  border: 1.5px dotted #7dd3fc;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(224, 242, 254, 0.8);
+  padding: 8px 16px;
+  font-weight: 600;
+  font-size: 0.825rem;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  position: relative;
+  text-decoration: none;
+}
+
+.tab-btn:hover,
+.cms-tab-item:hover,
+[role="tab"]:hover {
+  background: rgba(2, 132, 199, 0.05);
+  border-color: #0284c7;
+  color: #0284c7;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.25), 0 0 0 1px rgba(186, 230, 253, 0.9);
+  transform: translateY(-0.5px);
+}
+
+.tab-btn.active,
+.tab-btn[aria-selected="true"],
+.cms-tab-item.active,
+.cms-tab-item[aria-selected="true"],
+[role="tab"].active,
+[role="tab"][aria-selected="true"] {
+  background: rgba(2, 132, 199, 0.08);
+  border: 1.5px dotted #0284c7;
+  border-radius: 10px;
+  color: #0284c7;
+  font-weight: 700;
+  box-shadow: 0 0 12px rgba(2, 132, 199, 0.22), 0 0 0 1px rgba(2, 132, 199, 0.4);
+}
+
+/* ========================================================================= */
+/* PREMIUM FORM INPUTS                                                       */
+/* ========================================================================= */
 input, select, textarea {
   background: var(--bg-input);
-  border: 1px solid #d2d2d7;
+  border: 1.5px solid #c8dce8;
   color: var(--text-main);
   border-radius: 8px;
   padding: 8px 12px;
@@ -154,68 +291,185 @@ input, select, textarea {
   font-family: inherit;
   width: 100%;
   outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 1px 2px rgba(12, 35, 56, 0.03);
+}
+
+/* ========================================================================= */
+/* MODERN SYSTEM DROPDOWNS (OCEAN BLUE CHEVRON & CURVED 10PX BORDERS)        */
+/* ========================================================================= */
+select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  background-color: var(--bg-input, #ffffff) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230284c7' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  background-size: 16px 16px !important;
+  padding-right: 36px !important;
+  border-radius: 10px !important;
+  border: 1.5px solid #c8dce8;
+  color: var(--text-main, #0c2338);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+select:hover {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.12), 0 2px 4px rgba(12, 35, 56, 0.04) !important;
+}
+
+select:focus {
+  border-color: var(--border-focus, #0284c7) !important;
+  background-color: #ffffff !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.22), 0 2px 6px rgba(2, 132, 199, 0.1) !important;
+}
+
+select:disabled {
+  opacity: 0.6 !important;
+  cursor: not-allowed !important;
+  background-color: var(--bg-subtle, #e6f2f8) !important;
+}
+
+select option {
+  background-color: #ffffff;
+  color: var(--text-main, #0c2338);
+  padding: 8px 12px;
+}
+
+input::placeholder, textarea::placeholder {
+  color: #5f7a99;
+  font-size: 0.82rem;
 }
 
 input[type="checkbox"], input[type="radio"] {
   width: auto !important;
   cursor: pointer;
-  accent-color: #0071e3;
+  accent-color: var(--accent-ocean);
+  box-shadow: none;
 }
 
-input:focus, select:focus, textarea:focus {
+input:focus, textarea:focus {
   border-color: var(--border-focus);
   background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.16);
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
 }
 
-/* Apple Status Badges */
+/* ========================================================================= */
+/* PREMIUM STATUS BADGES (10% AQUA GREEN ACCENTS)                            */
+/* ========================================================================= */
 .badge {
-  padding: 3px 9px;
-  border-radius: 20px;
-  font-size: 0.7rem;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  line-height: 1.25;
 }
 
-.badge-normal { background: rgba(52, 199, 89, 0.12); color: #248a3d; border: 1px solid rgba(52, 199, 89, 0.22); }
-.badge-warning { background: rgba(255, 149, 0, 0.12); color: #b25e02; border: 1px solid rgba(255, 149, 0, 0.22); }
-.badge-critical { background: rgba(255, 59, 48, 0.12); color: #d70015; border: 1px solid rgba(255, 59, 48, 0.22); }
-.badge-info { background: rgba(0, 113, 227, 0.10); color: #0071e3; border: 1px solid rgba(0, 113, 227, 0.20); }
+.badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
 
-/* Apple Tables */
+/* Aqua Green Badge (Normal / Verified / Active) */
+.badge-normal {
+  background: rgba(20, 184, 166, 0.1);
+  color: #0f766e;
+  border: 1px solid rgba(20, 184, 166, 0.35);
+}
+.badge-normal::before {
+  background: var(--accent-aqua);
+  box-shadow: 0 0 6px rgba(20, 184, 166, 0.7);
+}
+
+/* Warning Badge (Amber) */
+.badge-warning {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+.badge-warning::before {
+  background: #f59e0b;
+  box-shadow: 0 0 5px rgba(245, 158, 11, 0.6);
+}
+
+/* Critical Badge (Rose) */
+.badge-critical {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+.badge-critical::before {
+  background: #ef4444;
+  box-shadow: 0 0 5px rgba(239, 68, 68, 0.6);
+}
+
+/* Info Badge (Ocean Blue) */
+.badge-info {
+  background: #f0f9ff;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+.badge-info::before {
+  background: #0284c7;
+  box-shadow: 0 0 5px rgba(2, 132, 199, 0.6);
+}
+
+/* ========================================================================= */
+/* CLINICAL GRADE DATA TABLES (OCEAN STICKY HEADERS & ICE ROWS)              */
+/* ========================================================================= */
 .cms-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: left;
 }
 
 .cms-table th {
-  padding: 10px 14px;
-  color: var(--text-muted);
+  padding: 11px 14px;
+  color: var(--text-secondary);
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   border-bottom: 1px solid var(--border-color);
-  background: rgba(0, 0, 0, 0.015);
+  background: #f4f8fb;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  white-space: nowrap;
 }
 
 .cms-table td {
-  padding: 11px 14px;
-  border-bottom: 1px solid #f2f2f7;
+  padding: 12px 14px;
+  border-bottom: 1px solid #eaf2f7;
   font-size: 0.825rem;
   color: var(--text-main);
+  transition: background-color 0.12s ease;
 }
 
-.cms-table tr:hover td {
-  background: #fbfbfd;
+.cms-table tr:last-child td {
+  border-bottom: none;
 }
 
-/* Grids */
+.cms-table tbody tr:hover td {
+  background: #f4f9fc;
+}
+
+/* ========================================================================= */
+/* GRIDS & LAYOUT UTILITIES                                                  */
+/* ========================================================================= */
 .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
 .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 18px; }
@@ -229,23 +483,25 @@ input:focus, select:focus, textarea:focus {
   border-radius: 8px;
 }
 
-.table-responsive::-webkit-scrollbar {
+/* Minimalist Ice-Ocean Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
   height: 6px;
 }
-.table-responsive::-webkit-scrollbar-track {
-  background: #f1f1f1;
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #c8dce8;
   border-radius: 4px;
 }
-.table-responsive::-webkit-scrollbar-thumb {
-  background: #c1c1c1;
-  border-radius: 4px;
+::-webkit-scrollbar-thumb:hover {
+  background: #9abed3;
 }
 
 /* ========================================================================= */
 /* PROGRESSIVE WEB APP & MOBILE RESPONSIVE SYSTEM                            */
 /* ========================================================================= */
-
-/* Desktop defaults */
 .mobile-only { display: none !important; }
 .desktop-only { display: block !important; }
 .mobile-bottom-nav { display: none !important; }
@@ -268,11 +524,18 @@ input:focus, select:focus, textarea:focus {
     touch-action: manipulation;
   }
 
-  /* Touch-friendly button sizes */
-  .btn-primary, .btn-secondary, .btn-danger {
+  /* Preserve custom chevron right padding on mobile */
+  select {
+    padding-right: 36px !important;
+    background-position: right 12px center !important;
+  }
+
+  /* Touch-friendly button & tab sizes */
+  .btn-primary, .btn-secondary, .btn-danger, .tab-btn, .cms-tab-item, [role="tab"] {
     min-height: 38px;
     padding: 8px 14px !important;
     font-size: 0.85rem !important;
+    border-radius: 10px;
     touch-action: manipulation;
   }
 
@@ -308,10 +571,9 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* ========================================================================= */
-/* PRINT STYLES - HIDE CHAT/SIDEBAR/NAV/BUTTONS FOR CLEAN REPORTS & INVOICES  */
+/* PRINT STYLES - HIDE CHAT/SIDEBAR/NAV/BUTTONS FOR CLEAN REPORTS & INVOICES */
 /* ========================================================================= */
 @media print {
-  /* Hide application shell navigation, sidebar, mobile navigation, buttons, and tools */
   aside,
   nav,
   header,
@@ -328,12 +590,10 @@ input:focus, select:focus, textarea:focus {
     display: none !important;
   }
 
-  /* Show elements specifically designed for print */
   .print-only {
     display: block !important;
   }
 
-  /* Ensure page and body background is white with black text */
   html, body, #root, main, .main-content {
     background: #ffffff !important;
     color: #000000 !important;
@@ -346,7 +606,6 @@ input:focus, select:focus, textarea:focus {
     height: auto !important;
   }
 
-  /* Expand table and containers across full printable page width */
   .glass-panel {
     background: transparent !important;
     box-shadow: none !important;
@@ -383,10 +642,7 @@ input:focus, select:focus, textarea:focus {
     font-weight: 700 !important;
   }
 
-  /* Prevent awkward page breaks in the middle of rows */
   tr {
     page-break-inside: avoid !important;
   }
 }
-
-

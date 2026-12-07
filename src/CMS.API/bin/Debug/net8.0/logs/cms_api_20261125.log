@@ -1,0 +1,46 @@
+2026-11-25 13:56:57.657 +03:00 [INF] Cache: Using Redis at localhost:6379
+2026-11-25 13:56:58.719 +03:00 [INF] CMS API Host starting...
+2026-11-25 13:56:58.837 +03:00 [INF] User profile is available. Using 'C:\Users\ASUS\AppData\Local\ASP.NET\DataProtection-Keys' as key repository and Windows DPAPI to encrypt keys at rest.
+2026-11-25 13:56:58.898 +03:00 [INF] [2026-11-25 13:56:58.881] LISTENER STARTED: Passively waiting for analyzer connections on 0.0.0.0:8004...
+2026-11-25 13:56:58.902 +03:00 [INF] [2026-11-25 13:56:58.902] LISTENER STARTED: Passively waiting for analyzer connections on 0.0.0.0:10001...
+2026-11-25 13:56:58.903 +03:00 [INF] [2026-11-25 13:56:58.903] LISTENER STARTED: Passively waiting for analyzer connections on 0.0.0.0:10002...
+2026-11-25 13:56:58.912 +03:00 [INF] DatabaseBackupBackgroundService is starting...
+2026-11-25 13:56:59.209 +03:00 [INF] Now listening on: http://0.0.0.0:5010
+2026-11-25 13:56:59.210 +03:00 [INF] Now listening on: http://localhost:5010
+2026-11-25 13:56:59.210 +03:00 [INF] Application started. Press Ctrl+C to shut down.
+2026-11-25 13:56:59.210 +03:00 [INF] Hosting environment: Development
+2026-11-25 13:56:59.211 +03:00 [INF] Content root path: C:\Users\ASUS\source\repos\CMS\src\CMS.API
+2026-11-25 14:01:58.166 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5010/api/v1/settings - null null
+2026-11-25 14:01:58.475 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-11-25 14:01:58.525 +03:00 [INF] Route matched with {action = "GetSettings", controller = "Settings"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSettings() on controller CMS.API.Controllers.SettingsController (CMS.API).
+2026-11-25 14:01:58.542 +03:00 [INF] Authorization failed. These requirements were not met:
+DenyAnonymousAuthorizationRequirement: Requires an authenticated user.
+2026-11-25 14:01:58.544 +03:00 [INF] Authorization failed for the request at filter 'Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter'.
+2026-11-25 14:01:58.549 +03:00 [INF] Executing ChallengeResult with authentication schemes ([]).
+2026-11-25 14:01:58.561 +03:00 [INF] AuthenticationScheme: Bearer was challenged.
+2026-11-25 14:01:58.571 +03:00 [INF] Executed action CMS.API.Controllers.SettingsController.GetSettings (CMS.API) in 34.1728ms
+2026-11-25 14:01:58.580 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-11-25 14:01:58.593 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5010/api/v1/settings - 401 0 null 433.657ms
+2026-11-25 17:14:16.257 +03:00 [INF] Cache: Using Redis at localhost:6379
+2026-11-25 17:14:17.110 +03:00 [INF] CMS API Host starting...
+2026-11-25 17:14:17.180 +03:00 [INF] User profile is available. Using 'C:\Users\ASUS\AppData\Local\ASP.NET\DataProtection-Keys' as key repository and Windows DPAPI to encrypt keys at rest.
+2026-11-25 17:14:17.214 +03:00 [INF] [2026-11-25 17:14:17.205] LISTENER STARTED: Passively waiting for analyzer connections on 0.0.0.0:8004...
+2026-11-25 17:14:17.217 +03:00 [INF] [2026-11-25 17:14:17.217] LISTENER STARTED: Passively waiting for analyzer connections on 0.0.0.0:10001...
+2026-11-25 17:14:17.218 +03:00 [INF] [2026-11-25 17:14:17.218] LISTENER STARTED: Passively waiting for analyzer connections on 0.0.0.0:10002...
+2026-11-25 17:14:17.223 +03:00 [INF] DatabaseBackupBackgroundService is starting...
+2026-11-25 17:14:17.438 +03:00 [INF] Now listening on: http://0.0.0.0:5010
+2026-11-25 17:14:17.438 +03:00 [INF] Now listening on: http://localhost:5010
+2026-11-25 17:14:17.438 +03:00 [INF] Application started. Press Ctrl+C to shut down.
+2026-11-25 17:14:17.438 +03:00 [INF] Hosting environment: Development
+2026-11-25 17:14:17.439 +03:00 [INF] Content root path: C:\Users\ASUS\source\repos\CMS\src\CMS.API
+2026-11-25 17:14:36.812 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5010/api/v1/settings - null null
+2026-11-25 17:14:37.004 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-11-25 17:14:37.025 +03:00 [INF] Route matched with {action = "GetSettings", controller = "Settings"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSettings() on controller CMS.API.Controllers.SettingsController (CMS.API).
+2026-11-25 17:14:37.033 +03:00 [INF] Authorization failed. These requirements were not met:
+DenyAnonymousAuthorizationRequirement: Requires an authenticated user.
+2026-11-25 17:14:37.034 +03:00 [INF] Authorization failed for the request at filter 'Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter'.
+2026-11-25 17:14:37.036 +03:00 [INF] Executing ChallengeResult with authentication schemes ([]).
+2026-11-25 17:14:37.043 +03:00 [INF] AuthenticationScheme: Bearer was challenged.
+2026-11-25 17:14:37.050 +03:00 [INF] Executed action CMS.API.Controllers.SettingsController.GetSettings (CMS.API) in 18.6875ms
+2026-11-25 17:14:37.056 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-11-25 17:14:37.067 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5010/api/v1/settings - 401 0 null 258.476ms
