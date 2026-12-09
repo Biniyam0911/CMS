@@ -17,6 +17,12 @@ Immediately execute the application startup:
    - Frontend Web: http://localhost:3000
    - Antenatal Care Workspace: http://localhost:3000/antenatal-care
 
+## Database Data Protection Rule (Strict)
+
+- **NEVER touch database data** (no `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, seeding, or data-modifying scripts/migrations) on any database (`ClinicDB` / `MSSQL$SQLEXPRESS03` or local DB) unless the user **explicitly says so** **AND** only after **two separate confirmation warning messages** are issued and explicitly confirmed by the user.
+- **Only schema changes** (non-destructive DDL such as `CREATE TABLE`, `ALTER TABLE ... ADD`, `CREATE INDEX`, etc.) may be pushed.
+- **NEVER stop `MSSQL$SQLEXPRESS03` or `ClinicDB`** under any circumstances.
+
 ## Terminal / Desktop Shortcuts
 The user can also launch the app outside the chat anytime by running:
 - Command Prompt: `run` (or double-click `run.bat`)
