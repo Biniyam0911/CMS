@@ -315,38 +315,6 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0, flexWrap: 'wrap' }}>
-          {isEmrMode && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <button
-                onClick={() => window.dispatchEvent(new CustomEvent('emr_open_prescribe'))}
-                className="btn-primary"
-                style={{
-                  fontWeight: 700,
-                  fontSize: '0.82rem',
-                  padding: '7px 14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <Pill size={15} /> + Prescribe
-              </button>
-              <button
-                onClick={() => window.dispatchEvent(new CustomEvent('emr_open_order'))}
-                className="btn-primary"
-                style={{
-                  fontWeight: 700,
-                  fontSize: '0.82rem',
-                  padding: '7px 14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px'
-                }}
-              >
-                <ShoppingCart size={15} /> Order
-              </button>
-            </div>
-          )}
           {/* Real-time Clock (Desktop only) */}
           <div
             className="desktop-only"

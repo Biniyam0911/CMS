@@ -578,15 +578,8 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
     window.dispatchEvent(new CustomEvent('emr_patient_state', { detail: activePatient }));
   }, [activePatient]);
 
-  // Listen for top Header modal triggers when in EMR module
   useEffect(() => {
-    const onOpenPrescribe = () => setShowPrescribeModal(true);
-    const onOpenOrder = () => setShowOrderModal(true);
-    window.addEventListener('emr_open_prescribe', onOpenPrescribe);
-    window.addEventListener('emr_open_order', onOpenOrder);
     return () => {
-      window.removeEventListener('emr_open_prescribe', onOpenPrescribe);
-      window.removeEventListener('emr_open_order', onOpenOrder);
       window.dispatchEvent(new CustomEvent('emr_patient_state', { detail: null }));
     };
   }, []);
@@ -2487,18 +2480,8 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
         {/* LEFT: DOCTOR'S ASSIGNED PATIENT QUEUE WITH DATE SELECTOR */}
         <div className="glass-panel" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: (isMobile && !showMobileQueue) ? 'auto' : '90vh', overflowY: 'auto' }}>
             
-            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '6px' }}>
-              <button
-                type="button"
-                title="Refresh patient queue"
-                onClick={() => loadEmrPatients()}
-                className="btn-secondary"
-                style={{ padding: '2px 8px', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '4px' }}
-              >
-                <RefreshCw size={12} />
-                Refresh
-              </button>
-              {isMobile && (
+            {isMobile && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
                 <button
                   type="button"
                   onClick={() => setShowMobileQueue(!showMobileQueue)}
@@ -2507,8 +2490,8 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                 >
                   {showMobileQueue ? 'Hide Queue' : `View Queue (${patients.length})`}
                 </button>
-              )}
-            </div>
+              </div>
+            )}
 
             {(!isMobile || showMobileQueue) && (
               <>
@@ -2564,14 +2547,61 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                   </span>
                 </div>
 
-                {/* Consultation Date Selector for Queue Filter & Note Entry */}
-                <div style={{ padding: '8px 10px', background: '#fdfcf9', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <input
-                    type="date"
-                    value={consultDate}
-                    onChange={e => setConsultDate(e.target.value)}
-                    style={{ padding: '5px 8px', fontSize: '0.78rem', textAlign: 'center', width: '100%', borderRadius: '6px', border: '1px solid var(--border-color)' }}
-                  />
+                {/* Fancy Consultation Date Picker + Icon-Only Refresh */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div
+                    style={{
+                      flex: 1,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '7px 12px',
+                      borderRadius: '10px',
+                      background: 'linear-gradient(135deg, #f0f9ff 0%, #ffffff 100%)',
+                      border: '1.5px solid #bae6fd',
+                      boxShadow: '0 2px 6px rgba(2, 132, 199, 0.08)'
+                    }}
+                  >
+                    <Calendar size={15} color="#0284c7" style={{ flexShrink: 0 }} />
+                    <input
+                      type="date"
+                      value={consultDate}
+                      onChange={e => setConsultDate(e.target.value)}
+                      style={{
+                        flex: 1,
+                        border: 'none',
+                        background: 'transparent',
+                        fontSize: '0.8rem',
+                        fontWeight: 700,
+                        color: '#0369a1',
+                        outline: 'none',
+                        cursor: 'pointer',
+                        padding: 0
+                      }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    title="Refresh patient queue"
+                    onClick={() => loadEmrPatients()}
+                    className="btn-secondary"
+                    style={{
+                      width: '36px',
+                      height: '36px',
+                      padding: 0,
+                      borderRadius: '10px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      border: '1.5px solid #bae6fd',
+                      background: '#ffffff',
+                      color: '#0284c7',
+                      boxShadow: '0 2px 6px rgba(2, 132, 199, 0.08)'
+                    }}
+                  >
+                    <RefreshCw size={15} />
+                  </button>
                 </div>
 
                 {/* Assigned Patients List for Doctor */}
@@ -2679,10 +2709,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                     <Award size={15} /> Medical Certificates ({issuedCerts.length})
                   </button>
                   <button onClick={() => setActiveSubTab('history')} className={activeSubTab === 'history' ? 'btn-primary' : 'btn-secondary'}>
-                    <History size={15} /> Patient Comprehensive EHR &amp; History
-                  </button>
-                  <button onClick={() => setActiveSubTab('results')} className={activeSubTab === 'results' ? 'btn-primary' : 'btn-secondary'}>
-                    <FlaskConical size={15} /> Lab &amp; Procedure Results
+                    <History size={15} /> Patient History
                   </button>
                   {isEditingClosed && activeSubTab === 'consultation' && (
                     <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px', padding: '5px 10px', background: '#fef3c7', border: '1px solid #f59e0b', borderRadius: '6px', fontSize: '0.75rem', color: '#92400e', fontWeight: 600 }}>
@@ -2706,7 +2733,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
               const readOnlyStyle = isEditingClosed ? { background: '#f8f5ee', color: 'var(--text-muted)', cursor: 'not-allowed' } : {};
               return (
                 <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid var(--border-color)', paddingBottom: '10px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', borderBottom: '1px solid var(--border-color)', paddingBottom: '10px' }}>
                     <div>
                       <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>
                         Clinical Note Entry — {activePatient?.name || 'No Patient Selected'}
@@ -2714,7 +2741,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                       <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Card No: {activePatient?.mrn || 'N/A'}</span>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                       {isSaved && <span className="badge badge-normal"><CheckCircle size={11} /> Saved to Database</span>}
                       {!isEditingClosed && (
                         <button onClick={handleSaveConsultation} className="btn-primary">
@@ -2742,6 +2769,34 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                         title="Delete / roll back clinical consultation data, orders, and certificates saved for this patient on this date"
                       >
                         <RotateCcw size={14} /> {isReversing ? 'Reversing...' : 'Reverse Clinical Data'}
+                      </button>
+                      <button
+                        onClick={() => setShowPrescribeModal(true)}
+                        className="btn-primary"
+                        style={{
+                          fontWeight: 700,
+                          fontSize: '0.8rem',
+                          padding: '7px 12px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px'
+                        }}
+                      >
+                        <Pill size={14} /> + Prescribe
+                      </button>
+                      <button
+                        onClick={() => setShowOrderModal(true)}
+                        className="btn-primary"
+                        style={{
+                          fontWeight: 700,
+                          fontSize: '0.8rem',
+                          padding: '7px 12px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px'
+                        }}
+                      >
+                        <ShoppingCart size={14} /> Order
                       </button>
                     </div>
                   </div>
