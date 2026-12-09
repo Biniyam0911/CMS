@@ -606,6 +606,7 @@ export default function App() {
             user={user}
             clinicName={clinicName}
             appIconName={appIcon}
+            activeModule={activeModule}
             onNavigateModule={(key) => setActiveModule(key)}
             onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           />

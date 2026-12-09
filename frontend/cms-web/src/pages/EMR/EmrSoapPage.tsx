@@ -572,6 +572,18 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
     }
   }, [selectedDoctorId, availableDoctors, currentUser]);
 
+  // Listen for top Header modal triggers when in EMR module
+  useEffect(() => {
+    const onOpenPrescribe = () => setShowPrescribeModal(true);
+    const onOpenOrder = () => setShowOrderModal(true);
+    window.addEventListener('emr_open_prescribe', onOpenPrescribe);
+    window.addEventListener('emr_open_order', onOpenOrder);
+    return () => {
+      window.removeEventListener('emr_open_prescribe', onOpenPrescribe);
+      window.removeEventListener('emr_open_order', onOpenOrder);
+    };
+  }, []);
+
   const [issuedCerts, setIssuedCerts] = useState<any[]>([]);
   const [expandedCertId, setExpandedCertId] = useState<number | null>(null);
   const [showPrintModal, setShowPrintModal] = useState<any>(null);
@@ -2463,54 +2475,10 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
         </div>
       )}
 
-      {/* Header Banner */}
-      <div className="glass-panel" style={{ padding: '16px 20px', marginBottom: '18px', background: '#ffffff', border: '1px solid var(--border-color)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: '0.85rem' }}>
-              {getDoctorInitials(certDoctorName)}
-            </div>
-            <div>
-              <div style={{ fontSize: '0.7rem', color: '#0369a1', fontWeight: 700, letterSpacing: '0.04em' }}>ATTENDING PHYSICIAN CONSULTATION</div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>{certDoctorName} ({certDoctorTitle})</h3>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <button
-              onClick={() => setShowPrescribeModal(true)}
-              className="btn-primary"
-              style={{
-                fontWeight: 700,
-                fontSize: '0.835rem',
-                padding: '8px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '7px'
-              }}
-            >
-              <Pill size={16} /> + Prescribe
-            </button>
-            <button
-              onClick={() => setShowOrderModal(true)}
-              className="btn-primary"
-              style={{
-                fontWeight: 700,
-                fontSize: '0.835rem',
-                padding: '8px 16px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '7px'
-              }}
-            >
-              <ShoppingCart size={16} /> + Order (Lab &amp; Procedures)
-            </button>
-          </div>
-        </div>
-
-        {/* Loaded Patient Profile Bar */}
-        {activePatient && (
-          <div style={{ display: 'flex', gap: '16px', marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #f0eae1', fontSize: '0.8rem', flexWrap: 'wrap' }}>
+      {/* Loaded Patient Profile Bar */}
+      {activePatient && (
+        <div className="glass-panel" style={{ padding: '12px 20px', marginBottom: '18px', background: '#ffffff', border: '1px solid var(--border-color)' }}>
+          <div style={{ display: 'flex', gap: '16px', fontSize: '0.8rem', flexWrap: 'wrap' }}>
             <div><span style={{ color: 'var(--text-muted)' }}>Card No:</span> <strong style={{ color: '#0369a1', fontFamily: 'monospace' }}>{activePatient.mrn}</strong></div>
             <div><span style={{ color: 'var(--text-muted)' }}>Age/Gender:</span> <strong>{activePatient.age !== null && activePatient.age !== undefined && activePatient.age !== '' ? `${activePatient.age} yrs` : 'N/A'} / {activePatient.gender || 'N/A'}</strong></div>
             {activePatient.blood ? (
@@ -2526,8 +2494,8 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
               </div>
             )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Sub Tabs */}
       {/* isEditingClosed: if consultDate is before today, past-note editing is locked */}

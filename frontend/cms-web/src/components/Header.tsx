@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Bell, Clock, LucideIcon, Check, CheckCheck, X, AlertTriangle,
   Flame, Pill, FlaskConical, DollarSign, Activity, ChevronRight,
-  Settings, HeartPulse, Stethoscope, FileHeart, ShieldCheck, Building, Cross, Menu
+  Settings, HeartPulse, Stethoscope, FileHeart, ShieldCheck, Building, Cross, Menu, ShoppingCart
 } from 'lucide-react';
 import { api } from '../api/apiClient';
 import { ModuleKey } from './Sidebar';
@@ -17,6 +17,7 @@ interface HeaderProps {
   appIconName?: string;
   onNavigateModule?: (module: ModuleKey) => void;
   onToggleMobileMenu?: () => void;
+  activeModule?: ModuleKey;
 }
 
 const ICON_MAP: Record<string, LucideIcon> = {
@@ -41,7 +42,7 @@ interface NotificationItem {
   targetRole?: string;
 }
 
-export default function Header({ title, subtitle, user, clinicName, appIconName = 'FileHeart', onNavigateModule, onToggleMobileMenu }: HeaderProps) {
+export default function Header({ title, subtitle, user, clinicName, appIconName = 'FileHeart', onNavigateModule, onToggleMobileMenu, activeModule }: HeaderProps) {
   const [time, setTime] = useState(new Date().toLocaleTimeString());
   const [showDropdown, setShowDropdown] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -201,6 +202,7 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
   };
 
   const ClinicIcon = ICON_MAP[appIconName] || FileHeart;
+  const isEmrMode = activeModule === 'EMR';
 
   return (
     <>
@@ -209,6 +211,8 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '12px',
           marginBottom: '24px',
           padding: '14px 20px',
           borderRadius: '14px',
@@ -241,44 +245,82 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                 <Menu size={22} />
               </button>
             )}
-            <div
-              style={{
-                width: '30px',
-                height: '30px',
-                borderRadius: '8px',
-                background: 'linear-gradient(135deg, #0284c7 0%, #14b8a6 100%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 2px 8px rgba(2, 132, 199, 0.25)',
-                flexShrink: 0
-              }}
-            >
-              <ClinicIcon size={16} color="#ffffff" />
-            </div>
-            <h1 style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--text-main)', letterSpacing: '-0.015em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</h1>
-            {clinicName && (
-              <span
-                className="desktop-only"
-                style={{
-                  fontSize: '0.7rem',
-                  fontWeight: 600,
-                  padding: '3px 9px',
-                  borderRadius: '20px',
-                  background: 'rgba(2, 132, 199, 0.05)',
-                  color: '#0284c7',
-                  border: '1.5px solid #bae6fd',
-                  whiteSpace: 'nowrap'
-                }}
-              >
-                {clinicName}
-              </span>
+            {!isEmrMode && (
+              <>
+                <div
+                  style={{
+                    width: '30px',
+                    height: '30px',
+                    borderRadius: '8px',
+                    background: 'linear-gradient(135deg, #0284c7 0%, #14b8a6 100%)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 2px 8px rgba(2, 132, 199, 0.25)',
+                    flexShrink: 0
+                  }}
+                >
+                  <ClinicIcon size={16} color="#ffffff" />
+                </div>
+                <h1 style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--text-main)', letterSpacing: '-0.015em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</h1>
+                {clinicName && (
+                  <span
+                    className="desktop-only"
+                    style={{
+                      fontSize: '0.7rem',
+                      fontWeight: 600,
+                      padding: '3px 9px',
+                      borderRadius: '20px',
+                      background: 'rgba(2, 132, 199, 0.05)',
+                      color: '#0284c7',
+                      border: '1.5px solid #bae6fd',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    {clinicName}
+                  </span>
+                )}
+              </>
             )}
           </div>
-          <p className="desktop-only" style={{ color: 'var(--text-muted)', fontSize: '0.78rem', marginTop: '3px', paddingLeft: '40px' }}>{subtitle}</p>
+          {!isEmrMode && (
+            <p className="desktop-only" style={{ color: 'var(--text-muted)', fontSize: '0.78rem', marginTop: '3px', paddingLeft: '40px' }}>{subtitle}</p>
+          )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0, flexWrap: 'wrap' }}>
+          {isEmrMode && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                onClick={() => window.dispatchEvent(new CustomEvent('emr_open_prescribe'))}
+                className="btn-primary"
+                style={{
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  padding: '7px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <Pill size={15} /> + Prescribe
+              </button>
+              <button
+                onClick={() => window.dispatchEvent(new CustomEvent('emr_open_order'))}
+                className="btn-primary"
+                style={{
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  padding: '7px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <ShoppingCart size={15} /> + Order (Lab &amp; Procedures)
+              </button>
+            </div>
+          )}
           {/* Real-time Clock (Desktop only) */}
           <div
             className="desktop-only"
