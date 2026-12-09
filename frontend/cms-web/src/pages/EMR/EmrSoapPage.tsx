@@ -2487,42 +2487,33 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
         {/* LEFT: DOCTOR'S ASSIGNED PATIENT QUEUE WITH DATE SELECTOR */}
         <div className="glass-panel" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: (isMobile && !showMobileQueue) ? 'auto' : '90vh', overflowY: 'auto' }}>
             
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Doctor Consultation Queue
-              </div>
-              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '6px' }}>
+              <button
+                type="button"
+                title="Refresh patient queue"
+                onClick={() => loadEmrPatients()}
+                className="btn-secondary"
+                style={{ padding: '2px 8px', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+              >
+                <RefreshCw size={12} />
+                Refresh
+              </button>
+              {isMobile && (
                 <button
                   type="button"
-                  title="Refresh patient queue"
-                  onClick={() => loadEmrPatients()}
+                  onClick={() => setShowMobileQueue(!showMobileQueue)}
                   className="btn-secondary"
-                  style={{ padding: '2px 8px', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                  style={{ padding: '2px 8px', fontSize: '0.72rem' }}
                 >
-                  <RefreshCw size={12} />
-                  Refresh
+                  {showMobileQueue ? 'Hide Queue' : `View Queue (${patients.length})`}
                 </button>
-                {isMobile && (
-                  <button
-                    type="button"
-                    onClick={() => setShowMobileQueue(!showMobileQueue)}
-                    className="btn-secondary"
-                    style={{ padding: '2px 8px', fontSize: '0.72rem' }}
-                  >
-                    {showMobileQueue ? 'Hide Queue' : `View Queue (${patients.length})`}
-                  </button>
-                )}
-              </div>
+              )}
             </div>
 
             {(!isMobile || showMobileQueue) && (
               <>
-                {/* Attending Doctor Selector & Status */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '10px', background: '#fdfcf9', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Attending Doctor:</span>
-                    <span style={{ fontSize: '0.7rem', color: '#0284c7', fontWeight: 700 }}>{patients.length} Patient{patients.length === 1 ? '' : 's'}</span>
-                  </div>
+                {/* Attending Doctor Selector & Patient Count */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '8px 10px', background: '#fdfcf9', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                   {isAdmin && availableDoctors.length > 1 ? (
                     <select
                       value={selectedDoctorId}
@@ -2537,8 +2528,10 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                         }
                       }}
                       style={{
-                        padding: '6px 8px',
-                        fontSize: '0.8rem',
+                        flex: 1,
+                        minWidth: 0,
+                        padding: '5px 8px',
+                        fontSize: '0.78rem',
                         fontWeight: 700,
                         color: 'var(--text-main)',
                         borderRadius: '6px',
@@ -2554,34 +2547,25 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                       ))}
                     </select>
                   ) : (
-                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 8px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981', display: 'inline-block' }}></span>
-                        <span>{availableDoctors.find(d => d.id === selectedDoctorId)?.name || availableDoctors[0]?.name || 'Attending Physician'}</span>
-                      </div>
+                    <div style={{ flex: 1, minWidth: 0, fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981', display: 'inline-block', flexShrink: 0 }}></span>
+                      <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {availableDoctors.find(d => d.id === selectedDoctorId)?.name || availableDoctors[0]?.name || 'Attending Physician'}
+                      </span>
                       {!isAdmin && (
-                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '3px', background: '#e2e8f0', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }} title="Only administrators can switch the attending doctor queue">
-                          <Lock size={10} /> Locked
+                        <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '3px', background: '#e2e8f0', padding: '2px 5px', borderRadius: '4px', fontWeight: 600, flexShrink: 0 }} title="Only administrators can switch the attending doctor queue">
+                          <Lock size={10} />
                         </span>
                       )}
                     </div>
                   )}
+                  <span style={{ fontSize: '0.7rem', color: '#0284c7', fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>
+                    {patients.length} Patient{patients.length === 1 ? '' : 's'}
+                  </span>
                 </div>
 
                 {/* Consultation Date Selector for Queue Filter & Note Entry */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '10px', background: '#fdfcf9', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Consultation Date:</span>
-                    <button
-                      type="button"
-                      onClick={() => setConsultDate(getLocalDateStr())}
-                      className="btn-secondary"
-                      style={{ padding: '2px 6px', fontSize: '0.68rem' }}
-                    >
-                      Today
-                    </button>
-                  </div>
-
+                <div style={{ padding: '8px 10px', background: '#fdfcf9', borderRadius: '8px', border: '1px solid var(--border-color)' }}>
                   <input
                     type="date"
                     value={consultDate}

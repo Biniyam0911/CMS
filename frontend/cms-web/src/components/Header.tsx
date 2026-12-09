@@ -262,7 +262,6 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                   <div><span style={{ color: 'var(--text-muted)' }}>Blood:</span> <strong style={{ color: '#e11d48' }}>{emrPatient.blood}</strong></div>
                 ) : null}
                 <div><span style={{ color: 'var(--text-muted)' }}>Allergies:</span> <span className="badge badge-critical">{emrPatient.allergies}</span></div>
-                <div><span style={{ color: 'var(--text-muted)' }}>Payment:</span> <span className="badge badge-info">{emrPatient.insurance}</span></div>
                 {(emrPatient.isVip || (emrPatient.serviceName && emrPatient.serviceName.toLowerCase().includes('vip'))) && (
                   <div>
                     <span className="badge" style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)', color: '#ffffff', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: '4px', boxShadow: '0 1px 3px rgba(124,58,237,0.3)' }}>
@@ -344,7 +343,7 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
                   gap: '6px'
                 }}
               >
-                <ShoppingCart size={15} /> + Order (Lab &amp; Procedures)
+                <ShoppingCart size={15} /> Order
               </button>
             </div>
           )}
