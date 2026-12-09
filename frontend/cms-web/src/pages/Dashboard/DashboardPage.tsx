@@ -347,8 +347,8 @@ export default function DashboardPage({ token, onNavigateModule, userRoles = [] 
               position: 'relative',
               overflow: 'hidden'
             }}
-            onClick={() => onNavigateModule?.('billing')}
-            title="Click to view Invoices & Billing"
+            onClick={() => onNavigateModule?.('REPORT_SALES')}
+            title="Click to view Sales Report"
           >
             <div
               style={{
@@ -408,12 +408,12 @@ export default function DashboardPage({ token, onNavigateModule, userRoles = [] 
           iconColor="#10b981"
           action={{
             label: 'Billing Ledger',
-            onClick: () => onNavigateModule?.('billing')
+            onClick: () => onNavigateModule?.('REPORT_SALES')
           }}
         >
           <IncomeGrowthLineChart
             trend={revenueTrend}
-            onNavigate={() => onNavigateModule?.('billing')}
+            onNavigate={() => onNavigateModule?.('REPORT_SALES')}
           />
         </DashboardChartCard>
 
@@ -432,7 +432,7 @@ export default function DashboardPage({ token, onNavigateModule, userRoles = [] 
           }
           action={{
             label: 'Triage Room',
-            onClick: () => onNavigateModule?.('triage')
+            onClick: () => onNavigateModule?.('TRIAGE')
           }}
         >
           {(metrics.liveQueue || []).length === 0 ? (
@@ -565,12 +565,12 @@ export default function DashboardPage({ token, onNavigateModule, userRoles = [] 
           iconColor="#10b981"
           action={{
             label: 'EMR Consultations',
-            onClick: () => onNavigateModule?.('emr')
+            onClick: () => onNavigateModule?.('REPORT_PATIENT_VISIT')
           }}
         >
           <ConsultationGrowthLineChart
             growth={visitGrowth}
-            onNavigate={() => onNavigateModule?.('emr')}
+            onNavigate={() => onNavigateModule?.('REPORT_PATIENT_VISIT')}
           />
         </DashboardChartCard>
       </div>
