@@ -222,7 +222,7 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
           alignItems: 'center',
           flexWrap: 'wrap',
           gap: '12px',
-          marginBottom: '24px',
+          marginBottom: isEmrMode ? '14px' : '24px',
           padding: '14px 20px',
           borderRadius: '14px',
           background: 'var(--bg-card)',

@@ -34,6 +34,7 @@ import RadiologyViewerModal, { RadiologyStudy } from '../../components/Radiology
 interface EmrSoapPageProps {
   selectedPatientId?: number | null;
   currentUser?: any;
+  headerContent?: React.ReactNode;
 }
 
 // Order Catalogue Types
@@ -263,7 +264,7 @@ export const extractSubtests = (result: any): SubTestParameter[] => {
   return subtests;
 };
 
-export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapPageProps) {
+export default function EmrSoapPage({ selectedPatientId, currentUser, headerContent }: EmrSoapPageProps) {
   // Only 4 subtabs: consultation, cert, history, results
   const [activeSubTab, setActiveSubTab] = useState<'consultation' | 'cert' | 'history' | 'results'>('consultation');
   const [loading, setLoading] = useState(true);
@@ -2481,44 +2482,10 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
         </div>
       )}
 
-      {/* Sub Tabs */}
-      {/* isEditingClosed: if consultDate is before today, past-note editing is locked */}
-      {(() => {
-        const todayStr = new Date().toISOString().split('T')[0];
-        const isEditingClosed = consultDate < todayStr;
-        return (
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
-            <button onClick={() => setActiveSubTab('consultation')} className={activeSubTab === 'consultation' ? 'btn-primary' : 'btn-secondary'}>
-              <Stethoscope size={15} /> Consultation Note &amp; EMR
-            </button>
-            <button onClick={() => setActiveSubTab('cert')} className={activeSubTab === 'cert' ? 'btn-primary' : 'btn-secondary'}>
-              <Award size={15} /> Medical Certificates ({issuedCerts.length})
-            </button>
-            <button onClick={() => setActiveSubTab('history')} className={activeSubTab === 'history' ? 'btn-primary' : 'btn-secondary'}>
-              <History size={15} /> Patient Comprehensive EHR &amp; History
-            </button>
-            <button onClick={() => setActiveSubTab('results')} className={activeSubTab === 'results' ? 'btn-primary' : 'btn-secondary'}>
-              <FlaskConical size={15} /> Lab &amp; Procedure Results
-            </button>
-            {isEditingClosed && activeSubTab === 'consultation' && (
-              <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px', padding: '5px 10px', background: '#fef3c7', border: '1px solid #f59e0b', borderRadius: '6px', fontSize: '0.75rem', color: '#92400e', fontWeight: 600 }}>
-                <AlertTriangle size={13} color="#f59e0b" />
-                Past date — existing notes are read-only. You can still submit a new note.
-              </div>
-            )}
-          </div>
-        );
-      })()}
+      <div style={{ display: 'grid', gridTemplateColumns: (!isMobile) ? '290px 1fr' : '1fr', gap: '18px', alignItems: 'start' }}>
 
-
-      {/* ========================================================================= */}
-      {/* 1. CONSULTATION VIEW (Chief Complaint, History, Exam, Diagnosis, Plan, Rx) */}
-      {/* ========================================================================= */}
-      {activeSubTab === 'consultation' && (
-        <div style={{ display: 'grid', gridTemplateColumns: (!isMobile) ? '290px 1fr' : '1fr', gap: '18px' }}>
-          
-          {/* LEFT: DOCTOR'S ASSIGNED PATIENT QUEUE WITH DATE SELECTOR */}
-          <div className="glass-panel" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: (isMobile && !showMobileQueue) ? 'auto' : '82vh', overflowY: 'auto' }}>
+        {/* LEFT: DOCTOR'S ASSIGNED PATIENT QUEUE WITH DATE SELECTOR */}
+        <div className="glass-panel" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: (isMobile && !showMobileQueue) ? 'auto' : '90vh', overflowY: 'auto' }}>
             
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -2710,8 +2677,44 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
             )}
           </div>
 
-          {/* RIGHT: EXACT ORDERED CLINICAL FIELDS */}
-          <div className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {/* RIGHT: HEADER + SUB TABS + CLINICAL WORKSPACE */}
+          <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', order: isMobile ? -1 : 0 }}>
+            {headerContent}
+
+            {/* Sub Tabs */}
+            {/* isEditingClosed: if consultDate is before today, past-note editing is locked */}
+            {(() => {
+              const todayStr = new Date().toISOString().split('T')[0];
+              const isEditingClosed = consultDate < todayStr;
+              return (
+                <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <button onClick={() => setActiveSubTab('consultation')} className={activeSubTab === 'consultation' ? 'btn-primary' : 'btn-secondary'}>
+                    <Stethoscope size={15} /> Consultation Note &amp; EMR
+                  </button>
+                  <button onClick={() => setActiveSubTab('cert')} className={activeSubTab === 'cert' ? 'btn-primary' : 'btn-secondary'}>
+                    <Award size={15} /> Medical Certificates ({issuedCerts.length})
+                  </button>
+                  <button onClick={() => setActiveSubTab('history')} className={activeSubTab === 'history' ? 'btn-primary' : 'btn-secondary'}>
+                    <History size={15} /> Patient Comprehensive EHR &amp; History
+                  </button>
+                  <button onClick={() => setActiveSubTab('results')} className={activeSubTab === 'results' ? 'btn-primary' : 'btn-secondary'}>
+                    <FlaskConical size={15} /> Lab &amp; Procedure Results
+                  </button>
+                  {isEditingClosed && activeSubTab === 'consultation' && (
+                    <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px', padding: '5px 10px', background: '#fef3c7', border: '1px solid #f59e0b', borderRadius: '6px', fontSize: '0.75rem', color: '#92400e', fontWeight: 600 }}>
+                      <AlertTriangle size={13} color="#f59e0b" />
+                      Past date — existing notes are read-only. You can still submit a new note.
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* ========================================================================= */}
+            {/* 1. CONSULTATION VIEW (Chief Complaint, History, Exam, Diagnosis, Plan, Rx) */}
+            {/* ========================================================================= */}
+            {activeSubTab === 'consultation' && (
+              <div className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
             
             {(() => {
               const todayStr = new Date().toISOString().split('T')[0];
@@ -2782,7 +2785,6 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                       value={chiefComplaint}
                       onChange={e => !isEditingClosed && setChiefComplaint(e.target.value)}
                       readOnly={isEditingClosed}
-                      placeholder="Enter patient's primary reason for consultation and symptoms..."
                       style={isEditingClosed ? readOnlyStyle : {}}
                     />
                   </div>
@@ -2797,7 +2799,6 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                       value={history}
                       onChange={e => !isEditingClosed && setHistory(e.target.value)}
                       readOnly={isEditingClosed}
-                      placeholder="Enter history of present illness, symptom onset, progression, relevant past medical history, and allergies..."
                       style={isEditingClosed ? readOnlyStyle : {}}
                     />
                   </div>
@@ -2812,7 +2813,6 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                       value={physicalExam}
                       onChange={e => !isEditingClosed && setPhysicalExam(e.target.value)}
                       readOnly={isEditingClosed}
-                      placeholder="Enter clinical examination findings, skin lesion descriptions, anatomical distribution, morphology, and vitals..."
                       style={isEditingClosed ? readOnlyStyle : {}}
                     />
                   </div>
@@ -2990,7 +2990,6 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                       value={plan}
                       onChange={e => !isEditingClosed && setPlan(e.target.value)}
                       readOnly={isEditingClosed}
-                      placeholder="Enter clinical treatment instructions, ordered investigations, patient education, follow-up date..."
                       style={isEditingClosed ? readOnlyStyle : {}}
                     />
                   </div>
@@ -3080,7 +3079,6 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
               </div>
             </div>
           </div>
-        </div>
       )}
 
       {/* ========================================================================= */}
@@ -3831,6 +3829,8 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
           )}
         </div>
       )}
+        </div>
+      </div>
 
       {/* ========================================================================= */}
       {/* ORDER MODAL (Including Medical Certificate Node)                          */}

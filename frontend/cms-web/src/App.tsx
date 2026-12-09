@@ -600,16 +600,18 @@ export default function App() {
               }}
             />
           )}
-          <Header
-            title={currentModuleItem?.label || 'Executive Operations'}
-            subtitle={`Module: ${currentModuleItem?.category || 'Core'} | Clinic Tenant #1 | On-Premise MSSQL Server Express`}
-            user={user}
-            clinicName={clinicName}
-            appIconName={appIcon}
-            activeModule={activeModule}
-            onNavigateModule={(key) => setActiveModule(key)}
-            onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          />
+          {(activeModule !== 'EMR' || disabledModules.has('EMR')) && (
+            <Header
+              title={currentModuleItem?.label || 'Executive Operations'}
+              subtitle={`Module: ${currentModuleItem?.category || 'Core'} | Clinic Tenant #1 | On-Premise MSSQL Server Express`}
+              user={user}
+              clinicName={clinicName}
+              appIconName={appIcon}
+              activeModule={activeModule}
+              onNavigateModule={(key) => setActiveModule(key)}
+              onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            />
+          )}
 
 {/* Dynamic Module Views */}
           <ErrorBoundary>
@@ -642,7 +644,24 @@ export default function App() {
 
           {!disabledModules.has(activeModule) && activeModule === 'PATIENTS' && <PatientsPage onSelectEmrPatient={navigateToEmrWithPatient} />}
           {!disabledModules.has(activeModule) && activeModule === 'TRIAGE' && <TriagePage />}
-          {!disabledModules.has(activeModule) && activeModule === 'EMR' && <EmrSoapPage selectedPatientId={selectedEmrPatientId} currentUser={user} />}
+          {!disabledModules.has(activeModule) && activeModule === 'EMR' && (
+            <EmrSoapPage
+              selectedPatientId={selectedEmrPatientId}
+              currentUser={user}
+              headerContent={
+                <Header
+                  title={currentModuleItem?.label || 'Executive Operations'}
+                  subtitle={`Module: ${currentModuleItem?.category || 'Core'} | Clinic Tenant #1 | On-Premise MSSQL Server Express`}
+                  user={user}
+                  clinicName={clinicName}
+                  appIconName={appIcon}
+                  activeModule={activeModule}
+                  onNavigateModule={(key) => setActiveModule(key)}
+                  onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                />
+              }
+            />
+          )}
           {!disabledModules.has(activeModule) && activeModule === 'ANC' && <AntenatalCarePage />}
           {!disabledModules.has(activeModule) && activeModule === 'FACIAL' && <FacialPage />}
           {!disabledModules.has(activeModule) && activeModule === 'COSMETICS' && <CosmeticsPage />}
