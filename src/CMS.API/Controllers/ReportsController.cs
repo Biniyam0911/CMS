@@ -457,18 +457,24 @@ public class ReportsController : ControllerBase
                     ii.Description,
                     ISNULL(ii.Total, 0) AS LineTotal,
                     CASE
-                        WHEN ii.ItemType IN (3, 4)
-                             OR EXISTS (SELECT 1 FROM Services s WITH (NOLOCK) WHERE s.Name = ii.Description AND s.Category IN ('Procedure', 'Facial'))
-                             OR ii.Description LIKE '%PRP%'
-                             OR ii.Description LIKE '%FACIAL%'
-                             OR ii.Description LIKE '%Treatment%'
-                             OR ii.Description LIKE '%Cryo%'
-                             OR ii.Description LIKE '%Electro%'
-                             OR ii.Description LIKE '%Biopsy%'
-                             OR ii.Description LIKE '%Injection%'
-                             OR ii.Description LIKE '%Scar%'
-                             OR ii.Description LIKE '%Steroid%'
-                             OR ii.Description LIKE '%Peel%' THEN 1
+                        WHEN ii.ItemType = 3
+                             OR (
+                                 ii.ItemType <> 4
+                                 AND NOT EXISTS (SELECT 1 FROM Services sp2 WITH (NOLOCK) WHERE sp2.Name = ii.Description AND sp2.Category IN ('Pharmacy', 'Medication', 'Drug', 'Cosmetics'))
+                                 AND (
+                                     EXISTS (SELECT 1 FROM Services s WITH (NOLOCK) WHERE s.Name = ii.Description AND s.Category IN ('Procedure', 'Facial'))
+                                     OR ii.Description LIKE '%PRP%'
+                                     OR ii.Description LIKE '%FACIAL%'
+                                     OR ii.Description LIKE '%Treatment%'
+                                     OR ii.Description LIKE '%Cryo%'
+                                     OR ii.Description LIKE '%Electro%'
+                                     OR ii.Description LIKE '%Biopsy%'
+                                     OR ii.Description LIKE '%Injection%'
+                                     OR ii.Description LIKE '%Scar%'
+                                     OR ii.Description LIKE '%Steroid%'
+                                     OR ii.Description LIKE '%Peel%'
+                                 )
+                             ) THEN 1
                         ELSE 0
                     END AS IsProcedure
                 FROM InvoiceItems ii WITH (NOLOCK)
@@ -476,7 +482,13 @@ public class ReportsController : ControllerBase
                 LEFT JOIN Encounters e WITH (NOLOCK) ON e.Id = i.EncounterId
                 WHERE i.TenantId = @TenantId
                   AND i.TotalAmount > 0
-                  AND i.StatusId <> 5
+                  AND (i.StatusId = 4 OR i.PaidAmount >= i.TotalAmount)
+                  AND ii.ItemType <> 4
+                  AND NOT EXISTS (
+                      SELECT 1 FROM Payments pm WITH (NOLOCK)
+                      WHERE pm.InvoiceId = i.Id
+                        AND (pm.PaymentMethod = 4 OR pm.Reference LIKE '%Waiv%' OR pm.Reference LIKE '%Free%')
+                  )
                   AND (@DateFrom IS NULL OR CAST(COALESCE(i.IssueDate, i.CreatedAt) AS DATE) >= @DateFrom)
                   AND (@DateTo IS NULL OR CAST(COALESCE(i.IssueDate, i.CreatedAt) AS DATE) <= @DateTo)
             ),
@@ -1087,8 +1099,8 @@ public class ReportsController : ControllerBase
                     ISNULL(p.MRN, '') AS MRN,
                     ISNULL(p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName, 'Patient') AS PatientName,
                     ISNULL(p.PrimaryPhone, '') AS Phone,
-                    FORMAT(CAST(t.CreatedAt AS DATE), 'yyyy-MM-dd') AS VisitDate,
-                    FORMAT(t.CreatedAt, 'HH:mm') AS VisitTime,
+                    FORMAT(CAST(t.TriagedAt AS DATE), 'yyyy-MM-dd') AS VisitDate,
+                    FORMAT(t.TriagedAt, 'HH:mm') AS VisitTime,
                     CASE
                         WHEN t.VisitType IN ('New', 'New Repeat', 'Repeat') THEN t.VisitType
                         WHEN invItem.Description LIKE '%New Repeat%' THEN 'New Repeat'
@@ -1114,7 +1126,7 @@ public class ReportsController : ControllerBase
                     WHERE i.TenantId = t.TenantId
                       AND i.PatientId = t.PatientId
                       AND i.StatusId <> 5
-                      AND CAST(COALESCE(i.IssueDate, i.CreatedAt) AS DATE) = CAST(t.CreatedAt AS DATE)
+                      AND CAST(COALESCE(i.IssueDate, i.CreatedAt) AS DATE) = CAST(t.TriagedAt AS DATE)
                     ORDER BY i.Id DESC
                 ) inv
                 OUTER APPLY (
@@ -1125,8 +1137,8 @@ public class ReportsController : ControllerBase
                     ORDER BY ii.Id ASC
                 ) invItem
                 WHERE t.TenantId = @TenantId
-                  AND (@DateFrom IS NULL OR CAST(t.CreatedAt AS DATE) >= @DateFrom)
-                  AND (@DateTo IS NULL OR CAST(t.CreatedAt AS DATE) <= @DateTo)
+                  AND (@DateFrom IS NULL OR CAST(t.TriagedAt AS DATE) >= @DateFrom)
+                  AND (@DateTo IS NULL OR CAST(t.TriagedAt AS DATE) <= @DateTo)
             )
             SELECT *
             FROM Visits
