@@ -93,6 +93,14 @@ const REPORT_DEFS: ReportDef[] = [
     icon: <FlaskConical size={20} color="#0284c7" />,
     filterFields: ['dateFrom', 'dateTo'],
   },
+  {
+    id: 11, key: 'REPORT_PATIENT_VISIT',
+    title: 'Patient Visit Report',
+    category: 'Demographics',
+    desc: 'Patient visits categorized by New, New Repeat, and Repeat with count cards and payment filters.',
+    icon: <Users size={20} color="#0d9488" />,
+    filterFields: ['dateFrom', 'dateTo'],
+  },
 ];
 
 const AGE_GROUPS = ['<1', '1-4', '5-14', '15-29', '30-64', '≥65'];
@@ -171,6 +179,7 @@ export default function ReportsLibraryPage() {
           REPORT_FACIAL_OTHER: '/reports/facial-other',
           REPORT_COSMETICS_SALES: '/reports/cosmetics-sales',
           REPORT_LAB_SALES: '/reports/laboratory-sales',
+          REPORT_PATIENT_VISIT: '/reports/patient-visits',
         };
         const endpoint = endpointMap[report.key];
         const qs = '?' + new URLSearchParams(params).toString();

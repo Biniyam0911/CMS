@@ -656,6 +656,7 @@ export default function App() {
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_SALES' && <DedicatedReportPage reportType="REPORT_SALES" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_COSMETICS_SALES' && <DedicatedReportPage reportType="REPORT_COSMETICS_SALES" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_LAB_SALES' && <DedicatedReportPage reportType="REPORT_LAB_SALES" />}
+          {!disabledModules.has(activeModule) && activeModule === 'REPORT_PATIENT_VISIT' && <DedicatedReportPage reportType="REPORT_PATIENT_VISIT" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_AGE_STRATIFIED' && <DedicatedReportPage reportType="REPORT_AGE_STRATIFIED" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_SEX_STRATIFIED' && <DedicatedReportPage reportType="REPORT_SEX_STRATIFIED" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_DOCTOR_PERFORMANCE' && <DedicatedReportPage reportType="REPORT_DOCTOR_PERFORMANCE" />}

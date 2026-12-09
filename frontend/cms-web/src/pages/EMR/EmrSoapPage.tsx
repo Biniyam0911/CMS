@@ -2292,6 +2292,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
           diagnosis: diagText,
           items: prescribeBasket.map(item => ({
             drugId: item.drugId && Number(item.drugId) > 0 ? Number(item.drugId) : null,
+            drugName: item.drugName && item.drugName.trim().length > 0 ? item.drugName.trim() : null,
             route: item.route && item.route.trim().length > 0 ? item.route.trim() : null,
             dosage: item.dosage && item.dosage.trim().length > 0 ? item.dosage.trim() : null,
             frequency: item.frequency && item.frequency.trim().length > 0 ? item.frequency.trim() : null,
@@ -4742,6 +4743,45 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
 
                   {/* Basket Items List */}
                   <div style={{ flex: 1, overflowY: 'auto', padding: '10px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <datalist id="rx-frequency-options">
+                      <option value="Once Daily (OD)" />
+                      <option value="Twice Daily (BID)" />
+                      <option value="Three Times Daily (TID)" />
+                      <option value="Four Times Daily (QID)" />
+                      <option value="Every 8 Hours (Q8H)" />
+                      <option value="Every 12 Hours (Q12H)" />
+                      <option value="At Bedtime (HS)" />
+                      <option value="As Needed (PRN)" />
+                      <option value="Once Weekly" />
+                    </datalist>
+
+                    {(() => {
+                      const todayIso = new Date().toISOString().split('T')[0];
+                      const todaysPrev = (historyPrescriptions || []).filter((rx: any) => {
+                        const dt = (rx.prescribedAt || rx.PrescribedAt || rx.createdAt || rx.CreatedAt || '').split('T')[0];
+                        return dt === todayIso;
+                      });
+                      if (todaysPrev.length === 0) return null;
+                      return (
+                        <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '10px 12px' }}>
+                          <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#1e40af', marginBottom: '6px' }}>
+                            Previous Prescription(s) Today ({todaysPrev.length})
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '115px', overflowY: 'auto' }}>
+                            {todaysPrev.map((rx: any, rIdx: number) => {
+                              const itemsList = rx.items || rx.Items || [];
+                              return itemsList.map((it: any, iIdx: number) => (
+                                <div key={`${rIdx}-${iIdx}`} style={{ fontSize: '0.73rem', color: '#1e3a8a', display: 'flex', justifyContent: 'space-between', gap: '8px', borderBottom: '1px dashed #dbeafe', paddingBottom: '3px' }}>
+                                  <span style={{ fontWeight: 600 }}>{it.drugName || it.DrugName || it.instructions || 'Medication'}</span>
+                                  <span style={{ color: '#2563eb', whiteSpace: 'nowrap' }}>{it.frequency || it.Frequency || '—'}</span>
+                                </div>
+                              ));
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
                     {prescribeBasket.length === 0 ? (
                       <div style={{ textAlign: 'center', padding: '50px 20px', color: '#94a3b8', fontSize: '0.8rem' }}>
                         <Pill size={32} color="#cbd5e1" style={{ margin: '0 auto 10px', display: 'block' }} />
@@ -4749,7 +4789,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                         <p style={{ margin: 0, fontSize: '0.72rem' }}>Check items from Pharmacy category or write custom medications on the left.</p>
                       </div>
                     ) : (
-                      prescribeBasket.map((item, idx) => (
+                      prescribeBasket.map((item) => (
                         <div
                           key={item.id}
                           style={{
@@ -4760,11 +4800,25 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                             boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
                           }}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                            <div>
-                              <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#0f172a' }}>
-                                {item.drugName}
-                              </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
+                            <div style={{ flex: 1 }}>
+                              <input
+                                type="text"
+                                value={item.drugName}
+                                onChange={e => handleUpdatePrescribeItem(item.id, 'drugName', e.target.value)}
+                                placeholder="Medication name for this Rx..."
+                                style={{
+                                  width: '100%',
+                                  fontWeight: 700,
+                                  fontSize: '0.82rem',
+                                  color: '#0f172a',
+                                  padding: '5px 8px',
+                                  borderRadius: '6px',
+                                  border: '1px solid #cbd5e1',
+                                  background: '#ffffff',
+                                  marginBottom: '4px'
+                                }}
+                              />
                               <span style={{
                                 fontSize: '0.66rem',
                                 padding: '1px 6px',
@@ -4785,8 +4839,30 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                             </button>
                           </div>
 
+                          <div style={{ marginTop: '6px' }}>
+                            <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>
+                              Frequency
+                            </label>
+                            <input
+                              type="text"
+                              list="rx-frequency-options"
+                              value={item.frequency}
+                              onChange={e => handleUpdatePrescribeItem(item.id, 'frequency', e.target.value)}
+                              placeholder="e.g. Twice Daily (BID), OD, TID..."
+                              style={{
+                                width: '100%',
+                                fontSize: '0.76rem',
+                                padding: '5px 8px',
+                                borderRadius: '6px',
+                                border: '1px solid #cbd5e1',
+                                background: '#ffffff',
+                                color: '#0f172a'
+                              }}
+                            />
+                          </div>
+
                           {item.instructions ? (
-                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '4px', fontStyle: 'italic' }}>
+                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '6px', fontStyle: 'italic' }}>
                               {item.instructions}
                             </div>
                           ) : null}
@@ -4968,6 +5044,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                   <tr style={{ background: '#f1f5f9', borderBottom: '1.5px solid #cbd5e1', textAlign: 'left' }}>
                     <th style={{ padding: '6px 8px', width: '32px' }}>#</th>
                     <th style={{ padding: '6px 8px' }}>Prescribed Medication</th>
+                    <th style={{ padding: '6px 8px', width: '160px' }}>Frequency</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -4979,6 +5056,9 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
                         {med.instructions ? (
                           <div style={{ fontSize: '0.7rem', color: '#0369a1', marginTop: '2px', fontStyle: 'italic' }}>{med.instructions}</div>
                         ) : null}
+                      </td>
+                      <td style={{ padding: '6px 8px', verticalAlign: 'top', fontWeight: 600, color: '#0f172a' }}>
+                        {med.frequency || '—'}
                       </td>
                     </tr>
                   ))}

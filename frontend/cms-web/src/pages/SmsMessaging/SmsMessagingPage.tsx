@@ -40,7 +40,7 @@ interface RecipientRow {
   phone: string;
   patientId?: number | null;
   name: string;
-  source: 'Frequent (>10 Visits)' | 'Top 100 Paying' | 'Single Patient' | 'Manual' | 'Excel Import';
+  source: string;
   detail?: string;
   selected: boolean;
 }
@@ -71,9 +71,15 @@ const isLikelyPhone = (val: string): boolean => {
 };
 
 export default function SmsMessagingPage() {
-  // Audience checkboxes
+  // Audience checkboxes & configurable inputs
   const [includeFrequent, setIncludeFrequent] = useState(false);
+  const [minVisitsInput, setMinVisitsInput] = useState<number>(10);
+  const [frequentLimit, setFrequentLimit] = useState<number>(100);
   const [includeTopPaying, setIncludeTopPaying] = useState(false);
+  const [topPayingLimit, setTopPayingLimit] = useState<number>(100);
+  const [includeAllCustomers, setIncludeAllCustomers] = useState(false);
+  const [includeLastPatients, setIncludeLastPatients] = useState(false);
+  const [lastPatientsLimit, setLastPatientsLimit] = useState<number>(50);
   const [includeSinglePatient, setIncludeSinglePatient] = useState(false);
 
   // Audience data
@@ -82,6 +88,12 @@ export default function SmsMessagingPage() {
 
   const [topPayingPatients, setTopPayingPatients] = useState<AudiencePatient[]>([]);
   const [loadingTopPaying, setLoadingTopPaying] = useState(false);
+
+  const [allCustomers, setAllCustomers] = useState<AudiencePatient[]>([]);
+  const [loadingAllCustomers, setLoadingAllCustomers] = useState(false);
+
+  const [lastPatients, setLastPatients] = useState<AudiencePatient[]>([]);
+  const [loadingLastPatients, setLoadingLastPatients] = useState(false);
 
   // Single patient search
   const [patientQuery, setPatientQuery] = useState('');
@@ -161,55 +173,89 @@ export default function SmsMessagingPage() {
     return () => clearTimeout(timer);
   }, [logPage, logSearch, logDate, logPageSize]);
 
-  // Toggle 100 patients with >10 visits
-  const handleToggleFrequent = async (checked: boolean) => {
-    setIncludeFrequent(checked);
-    if (checked && frequentPatients.length === 0) {
+  const mapAudience = (data: any[]): AudiencePatient[] =>
+    (Array.isArray(data) ? data : []).map((d: any) => ({
+      patientId: d.patientId ?? d.PatientId,
+      mrn: d.mrn ?? d.MRN ?? '',
+      patientName: d.patientName ?? d.PatientName ?? '',
+      primaryPhone: d.primaryPhone ?? d.PrimaryPhone ?? '',
+      metricValue: Number(d.metricValue ?? d.MetricValue ?? 0),
+      metricLabel: d.metricLabel ?? d.MetricLabel ?? ''
+    }));
+
+  // Fetch Patients (> X Visits)
+  useEffect(() => {
+    if (!includeFrequent) return;
+    const timer = setTimeout(async () => {
       try {
         setLoadingFrequent(true);
-        const data = await api.get<any[]>('/sms/audiences/frequent-visitors', { minVisits: 11, limit: 100 });
-        setFrequentPatients(
-          (Array.isArray(data) ? data : []).map((d: any) => ({
-            patientId: d.patientId ?? d.PatientId,
-            mrn: d.mrn ?? d.MRN ?? '',
-            patientName: d.patientName ?? d.PatientName ?? '',
-            primaryPhone: d.primaryPhone ?? d.PrimaryPhone ?? '',
-            metricValue: Number(d.metricValue ?? d.MetricValue ?? 0),
-            metricLabel: d.metricLabel ?? d.MetricLabel ?? ''
-          }))
-        );
+        const data = await api.get<any[]>('/sms/audiences/frequent-visitors', {
+          greaterThan: Math.max(0, Number(minVisitsInput) || 0),
+          limit: Math.max(1, Math.min(1000, Number(frequentLimit) || 100))
+        });
+        setFrequentPatients(mapAudience(data));
       } catch (err) {
         console.error('Failed to fetch frequent visitors:', err);
       } finally {
         setLoadingFrequent(false);
       }
-    }
-  };
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [includeFrequent, minVisitsInput, frequentLimit]);
 
-  // Toggle Top 100 highest paying customers
-  const handleToggleTopPaying = async (checked: boolean) => {
-    setIncludeTopPaying(checked);
-    if (checked && topPayingPatients.length === 0) {
+  // Fetch Top X Highest Paying Customers
+  useEffect(() => {
+    if (!includeTopPaying) return;
+    const timer = setTimeout(async () => {
       try {
         setLoadingTopPaying(true);
-        const data = await api.get<any[]>('/sms/audiences/top-paying', { limit: 100 });
-        setTopPayingPatients(
-          (Array.isArray(data) ? data : []).map((d: any) => ({
-            patientId: d.patientId ?? d.PatientId,
-            mrn: d.mrn ?? d.MRN ?? '',
-            patientName: d.patientName ?? d.PatientName ?? '',
-            primaryPhone: d.primaryPhone ?? d.PrimaryPhone ?? '',
-            metricValue: Number(d.metricValue ?? d.MetricValue ?? 0),
-            metricLabel: d.metricLabel ?? d.MetricLabel ?? ''
-          }))
-        );
+        const limitVal = Math.max(1, Math.min(1000, Number(topPayingLimit) || 100));
+        const data = await api.get<any[]>('/sms/audiences/top-paying', { limit: limitVal });
+        setTopPayingPatients(mapAudience(data));
       } catch (err) {
         console.error('Failed to fetch top paying customers:', err);
       } finally {
         setLoadingTopPaying(false);
       }
-    }
-  };
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [includeTopPaying, topPayingLimit]);
+
+  // Fetch All Customers
+  useEffect(() => {
+    if (!includeAllCustomers) return;
+    let active = true;
+    (async () => {
+      try {
+        setLoadingAllCustomers(true);
+        const data = await api.get<any[]>('/sms/audiences/all-customers');
+        if (active) setAllCustomers(mapAudience(data));
+      } catch (err) {
+        console.error('Failed to fetch all customers:', err);
+      } finally {
+        if (active) setLoadingAllCustomers(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [includeAllCustomers]);
+
+  // Fetch Last X Patients
+  useEffect(() => {
+    if (!includeLastPatients) return;
+    const timer = setTimeout(async () => {
+      try {
+        setLoadingLastPatients(true);
+        const limitVal = Math.max(1, Math.min(2000, Number(lastPatientsLimit) || 50));
+        const data = await api.get<any[]>('/sms/audiences/last-patients', { limit: limitVal });
+        setLastPatients(mapAudience(data));
+      } catch (err) {
+        console.error('Failed to fetch last X patients:', err);
+      } finally {
+        setLoadingLastPatients(false);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [includeLastPatients, lastPatientsLimit]);
 
   // Single patient search
   useEffect(() => {
@@ -375,8 +421,8 @@ export default function SmsMessagingPage() {
           key: `freq:${p.patientId}`,
           phone: p.primaryPhone,
           patientId: p.patientId,
-          name: p.patientName,
-          source: 'Frequent (>10 Visits)',
+          name: `${p.patientName} (${p.metricLabel})`,
+          source: `>${minVisitsInput} Visits`,
           detail: `${p.mrn} • ${p.metricLabel}`
         });
       }
@@ -388,9 +434,35 @@ export default function SmsMessagingPage() {
           key: `top:${p.patientId}`,
           phone: p.primaryPhone,
           patientId: p.patientId,
-          name: p.patientName,
-          source: 'Top 100 Paying',
+          name: `${p.patientName} (${p.metricLabel})`,
+          source: `Top ${topPayingLimit} Paying`,
           detail: `${p.mrn} • ${p.metricLabel}`
+        });
+      }
+    }
+
+    if (includeLastPatients) {
+      for (const p of lastPatients) {
+        addRow({
+          key: `last:${p.patientId}`,
+          phone: p.primaryPhone,
+          patientId: p.patientId,
+          name: `${p.patientName} (${p.metricLabel})`,
+          source: `Last ${lastPatientsLimit} Patients`,
+          detail: `${p.mrn} • ${p.metricLabel}`
+        });
+      }
+    }
+
+    if (includeAllCustomers) {
+      for (const p of allCustomers) {
+        addRow({
+          key: `all:${p.patientId}`,
+          phone: p.primaryPhone,
+          patientId: p.patientId,
+          name: p.patientName,
+          source: 'All Customers',
+          detail: p.mrn
         });
       }
     }
@@ -405,8 +477,15 @@ export default function SmsMessagingPage() {
     selectedSinglePatient,
     includeFrequent,
     frequentPatients,
+    minVisitsInput,
     includeTopPaying,
     topPayingPatients,
+    topPayingLimit,
+    includeLastPatients,
+    lastPatients,
+    lastPatientsLimit,
+    includeAllCustomers,
+    allCustomers,
     customRows,
     uncheckedKeys
   ]);
@@ -518,49 +597,164 @@ export default function SmsMessagingPage() {
       </div>
 
       {/* Audience Selection Checkboxes & Import */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-        {/* Checkbox 1: 100 Patients > 10 Visits */}
-        <label
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
+        {/* Checkbox 1: Patients (> X Visits) */}
+        <div
           className="glass-panel"
           style={{
             padding: '16px',
-            cursor: 'pointer',
             border: includeFrequent ? '1px solid rgba(6,182,212,0.6)' : '1px solid var(--border-color)',
             background: includeFrequent ? 'rgba(6,182,212,0.08)' : undefined,
             display: 'flex',
-            gap: '12px',
-            alignItems: 'flex-start'
+            flexDirection: 'column',
+            gap: '8px'
           }}
         >
-          <input
-            type="checkbox"
-            checked={includeFrequent}
-            onChange={e => handleToggleFrequent(e.target.checked)}
-            style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#06b6d4' }}
-          />
-          <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 700, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Users size={15} color="#06b6d4" /> 100 Patients (&gt;10 Visits)
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '3px' }}>
-              Up to 100 patients with more than 10 recorded encounters/visits.
-            </div>
-            {includeFrequent && (
-              <div style={{ marginTop: '6px', fontSize: '0.78rem', color: '#38bdf8', fontWeight: 600 }}>
-                {loadingFrequent ? 'Loading...' : `${frequentPatients.length} patient(s) loaded`}
+          <label style={{ cursor: 'pointer', display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
+            <input
+              type="checkbox"
+              checked={includeFrequent}
+              onChange={e => setIncludeFrequent(e.target.checked)}
+              style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#06b6d4' }}
+            />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: 700, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Users size={15} color="#06b6d4" /> Patients (&gt; {minVisitsInput} Visits)
               </div>
-            )}
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+                Sorted descending by visit count.
+              </div>
+            </div>
+          </label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingLeft: '28px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Visits &gt;</span>
+            <input
+              type="number"
+              min={0}
+              max={1000}
+              value={minVisitsInput}
+              onChange={e => setMinVisitsInput(Math.max(0, Number(e.target.value)))}
+              style={{ width: '68px', padding: '4px 8px', fontSize: '0.82rem' }}
+            />
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Patients:</span>
+            <input
+              type="number"
+              min={1}
+              max={1000}
+              value={frequentLimit}
+              onChange={e => setFrequentLimit(Math.max(1, Number(e.target.value)))}
+              style={{ width: '74px', padding: '4px 8px', fontSize: '0.82rem' }}
+            />
           </div>
-        </label>
+          {includeFrequent && (
+            <div style={{ paddingLeft: '28px', fontSize: '0.78rem', color: '#38bdf8', fontWeight: 600 }}>
+              {loadingFrequent ? 'Loading...' : `${frequentPatients.length} patient(s) loaded`}
+            </div>
+          )}
+        </div>
 
-        {/* Checkbox 2: Top 100 Highest Paying */}
+        {/* Checkbox 2: Top X Highest Paying Customers */}
+        <div
+          className="glass-panel"
+          style={{
+            padding: '16px',
+            border: includeTopPaying ? '1px solid rgba(16,185,129,0.6)' : '1px solid var(--border-color)',
+            background: includeTopPaying ? 'rgba(16,185,129,0.08)' : undefined,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px'
+          }}
+        >
+          <label style={{ cursor: 'pointer', display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
+            <input
+              type="checkbox"
+              checked={includeTopPaying}
+              onChange={e => setIncludeTopPaying(e.target.checked)}
+              style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#10b981' }}
+            />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: 700, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Award size={15} color="#10b981" /> Top {topPayingLimit} Highest Paying
+              </div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+                Ranked descending by total paid amount.
+              </div>
+            </div>
+          </label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingLeft: '28px' }}>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Top</span>
+            <input
+              type="number"
+              min={1}
+              max={1000}
+              value={topPayingLimit}
+              onChange={e => setTopPayingLimit(Math.max(1, Number(e.target.value)))}
+              style={{ width: '85px', padding: '4px 8px', fontSize: '0.82rem' }}
+            />
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>customers</span>
+          </div>
+          {includeTopPaying && (
+            <div style={{ paddingLeft: '28px', fontSize: '0.78rem', color: '#34d399', fontWeight: 600 }}>
+              {loadingTopPaying ? 'Loading...' : `${topPayingPatients.length} customer(s) loaded`}
+            </div>
+          )}
+        </div>
+
+        {/* Checkbox 3: Last X Patients */}
+        <div
+          className="glass-panel"
+          style={{
+            padding: '16px',
+            border: includeLastPatients ? '1px solid rgba(139,92,246,0.6)' : '1px solid var(--border-color)',
+            background: includeLastPatients ? 'rgba(139,92,246,0.08)' : undefined,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px'
+          }}
+        >
+          <label style={{ cursor: 'pointer', display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
+            <input
+              type="checkbox"
+              checked={includeLastPatients}
+              onChange={e => setIncludeLastPatients(e.target.checked)}
+              style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#8b5cf6' }}
+            />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: 700, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Users size={15} color="#8b5cf6" /> Last {lastPatientsLimit} Patients
+              </div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+                Most recently registered patients.
+              </div>
+            </div>
+          </label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingLeft: '28px' }}>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Last</span>
+            <input
+              type="number"
+              min={1}
+              max={2000}
+              value={lastPatientsLimit}
+              onChange={e => setLastPatientsLimit(Math.max(1, Number(e.target.value)))}
+              style={{ width: '85px', padding: '4px 8px', fontSize: '0.82rem' }}
+            />
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>patients</span>
+          </div>
+          {includeLastPatients && (
+            <div style={{ paddingLeft: '28px', fontSize: '0.78rem', color: '#a78bfa', fontWeight: 600 }}>
+              {loadingLastPatients ? 'Loading...' : `${lastPatients.length} patient(s) loaded`}
+            </div>
+          )}
+        </div>
+
+        {/* Checkbox 4: All Customers */}
         <label
           className="glass-panel"
           style={{
             padding: '16px',
             cursor: 'pointer',
-            border: includeTopPaying ? '1px solid rgba(16,185,129,0.6)' : '1px solid var(--border-color)',
-            background: includeTopPaying ? 'rgba(16,185,129,0.08)' : undefined,
+            border: includeAllCustomers ? '1px solid rgba(245,158,11,0.6)' : '1px solid var(--border-color)',
+            background: includeAllCustomers ? 'rgba(245,158,11,0.08)' : undefined,
             display: 'flex',
             gap: '12px',
             alignItems: 'flex-start'
@@ -568,20 +762,20 @@ export default function SmsMessagingPage() {
         >
           <input
             type="checkbox"
-            checked={includeTopPaying}
-            onChange={e => handleToggleTopPaying(e.target.checked)}
-            style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#10b981' }}
+            checked={includeAllCustomers}
+            onChange={e => setIncludeAllCustomers(e.target.checked)}
+            style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#f59e0b' }}
           />
           <div style={{ flex: 1 }}>
             <div style={{ fontWeight: 700, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Award size={15} color="#10b981" /> Top 100 Highest Paying Customers
+              <Users size={15} color="#f59e0b" /> All Customers
             </div>
             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '3px' }}>
-              Top 100 patients ranked by total paid invoice amount.
+              All active registered patients with phone numbers.
             </div>
-            {includeTopPaying && (
-              <div style={{ marginTop: '6px', fontSize: '0.78rem', color: '#34d399', fontWeight: 600 }}>
-                {loadingTopPaying ? 'Loading...' : `${topPayingPatients.length} customer(s) loaded`}
+            {includeAllCustomers && (
+              <div style={{ marginTop: '6px', fontSize: '0.78rem', color: '#fbbf24', fontWeight: 600 }}>
+                {loadingAllCustomers ? 'Loading...' : `${allCustomers.length} customer(s) loaded`}
               </div>
             )}
           </div>
@@ -765,14 +959,14 @@ export default function SmsMessagingPage() {
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border-color)', textAlign: 'left', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                     <th style={{ padding: '8px 10px', width: '32px' }}>Use</th>
+                    <th style={{ padding: '8px 10px', width: '40px' }}>#</th>
                     <th style={{ padding: '8px 10px' }}>Phone Number</th>
                     <th style={{ padding: '8px 10px' }}>Recipient</th>
-                    <th style={{ padding: '8px 10px' }}>Source</th>
                     <th style={{ padding: '8px 10px', textAlign: 'right' }}></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {mergedRecipients.map(row => (
+                  {mergedRecipients.map((row, idx) => (
                     <tr key={row.key} style={{ borderBottom: '1px solid var(--border-color)', fontSize: '0.82rem' }}>
                       <td style={{ padding: '8px 10px' }}>
                         <input
@@ -782,13 +976,11 @@ export default function SmsMessagingPage() {
                           style={{ accentColor: '#06b6d4' }}
                         />
                       </td>
+                      <td style={{ padding: '8px 10px', color: 'var(--text-muted)', fontWeight: 600 }}>{idx + 1}</td>
                       <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontWeight: 600 }}>{row.phone}</td>
                       <td style={{ padding: '8px 10px' }}>
                         <div style={{ fontWeight: 600 }}>{row.name}</div>
                         {row.detail && <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{row.detail}</div>}
-                      </td>
-                      <td style={{ padding: '8px 10px' }}>
-                        <span className="badge badge-info">{row.source}</span>
                       </td>
                       <td style={{ padding: '8px 10px', textAlign: 'right' }}>
                         {(row.source === 'Manual' || row.source === 'Excel Import') && (

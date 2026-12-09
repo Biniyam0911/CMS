@@ -556,7 +556,7 @@ public class SmsGatewayService
         return sentCount;
     }
 
-    public async Task<List<SmsAudiencePatientDto>> GetFrequentVisitorPatientsAsync(byte tenantId, int minVisits = 11, int limit = 100)
+    public async Task<List<SmsAudiencePatientDto>> GetFrequentVisitorPatientsAsync(byte tenantId, int greaterThanVisits = 10, int limit = 100)
     {
         using var conn = _dbFactory.CreateConnection();
         var sql = @"
@@ -573,10 +573,10 @@ public class SmsGatewayService
               AND p.PrimaryPhone IS NOT NULL
               AND LTRIM(RTRIM(p.PrimaryPhone)) <> ''
             GROUP BY p.Id, p.MRN, p.FirstName, p.MiddleName, p.LastName, p.PrimaryPhone
-            HAVING COUNT(e.Id) >= @MinVisits
+            HAVING COUNT(e.Id) > @GreaterThanVisits
             ORDER BY COUNT(e.Id) DESC, p.Id DESC";
 
-        var rows = await conn.QueryAsync<dynamic>(sql, new { TenantId = tenantId, MinVisits = minVisits, Limit = Math.Clamp(limit, 1, 500) });
+        var rows = await conn.QueryAsync<dynamic>(sql, new { TenantId = tenantId, GreaterThanVisits = Math.Max(0, greaterThanVisits), Limit = Math.Clamp(limit, 1, 1000) });
         return rows.Select(r => new SmsAudiencePatientDto
         {
             PatientId = (int)r.PatientId,
@@ -601,6 +601,7 @@ public class SmsGatewayService
             FROM Patients p WITH (NOLOCK)
             JOIN Invoices i WITH (NOLOCK) ON i.PatientId = p.Id AND i.TenantId = p.TenantId
             WHERE p.TenantId = @TenantId
+              AND i.StatusId <> 5
               AND ISNULL(p.IsActive, 1) = 1
               AND p.PrimaryPhone IS NOT NULL
               AND LTRIM(RTRIM(p.PrimaryPhone)) <> ''
@@ -608,7 +609,7 @@ public class SmsGatewayService
             HAVING SUM(ISNULL(i.PaidAmount, 0)) > 0
             ORDER BY SUM(ISNULL(i.PaidAmount, 0)) DESC, p.Id DESC";
 
-        var rows = await conn.QueryAsync<dynamic>(sql, new { TenantId = tenantId, Limit = Math.Clamp(limit, 1, 500) });
+        var rows = await conn.QueryAsync<dynamic>(sql, new { TenantId = tenantId, Limit = Math.Clamp(limit, 1, 1000) });
         return rows.Select(r =>
         {
             decimal paid = Convert.ToDecimal(r.TotalPaid);
@@ -619,7 +620,71 @@ public class SmsGatewayService
                 PatientName = (string)r.PatientName,
                 PrimaryPhone = (string)r.PrimaryPhone,
                 MetricValue = paid,
-                MetricLabel = $"Br {paid:N2}"
+                MetricLabel = $"Br {paid:N2} paid"
+            };
+        }).ToList();
+    }
+
+    public async Task<List<SmsAudiencePatientDto>> GetAllCustomersAsync(byte tenantId)
+    {
+        using var conn = _dbFactory.CreateConnection();
+        var sql = @"
+            SELECT p.Id AS PatientId,
+                   ISNULL(p.MRN, '') AS MRN,
+                   LTRIM(RTRIM(p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName)) AS PatientName,
+                   p.PrimaryPhone
+            FROM Patients p WITH (NOLOCK)
+            WHERE p.TenantId = @TenantId
+              AND ISNULL(p.IsActive, 1) = 1
+              AND p.PrimaryPhone IS NOT NULL
+              AND LTRIM(RTRIM(p.PrimaryPhone)) <> ''
+            ORDER BY p.Id DESC";
+
+        var rows = await conn.QueryAsync<dynamic>(sql, new { TenantId = tenantId });
+        return rows.Select(r => new SmsAudiencePatientDto
+        {
+            PatientId = (int)r.PatientId,
+            MRN = (string)r.MRN,
+            PatientName = (string)r.PatientName,
+            PrimaryPhone = (string)r.PrimaryPhone,
+            MetricValue = 0,
+            MetricLabel = "All Customers"
+        }).ToList();
+    }
+
+    public async Task<List<SmsAudiencePatientDto>> GetLastPatientsAsync(byte tenantId, int limit = 50)
+    {
+        using var conn = _dbFactory.CreateConnection();
+        var sql = @"
+            SELECT TOP (@Limit)
+                   p.Id AS PatientId,
+                   ISNULL(p.MRN, '') AS MRN,
+                   LTRIM(RTRIM(p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName)) AS PatientName,
+                   p.PrimaryPhone,
+                   (SELECT MAX(e.EncounterDate)
+                    FROM Encounters e WITH (NOLOCK)
+                    WHERE e.PatientId = p.Id AND e.TenantId = p.TenantId) AS LastVisitDate
+            FROM Patients p WITH (NOLOCK)
+            WHERE p.TenantId = @TenantId
+              AND ISNULL(p.IsActive, 1) = 1
+              AND p.PrimaryPhone IS NOT NULL
+              AND LTRIM(RTRIM(p.PrimaryPhone)) <> ''
+            ORDER BY p.Id DESC";
+
+        var rows = await conn.QueryAsync<dynamic>(sql, new { TenantId = tenantId, Limit = Math.Clamp(limit, 1, 2000) });
+        return rows.Select(r =>
+        {
+            string label = r.LastVisitDate != null
+                ? $"Last visit: {((DateTime)r.LastVisitDate):MMM dd, yyyy}"
+                : "No visits yet";
+            return new SmsAudiencePatientDto
+            {
+                PatientId = (int)r.PatientId,
+                MRN = (string)r.MRN,
+                PatientName = (string)r.PatientName,
+                PrimaryPhone = (string)r.PrimaryPhone,
+                MetricValue = 0,
+                MetricLabel = label
             };
         }).ToList();
     }

@@ -450,24 +450,52 @@ public class ReportsController : ControllerBase
                 FROM DocEncounters
                 GROUP BY DoctorId
             ),
+            AttributedInvoiceItems AS (
+                SELECT
+                    COALESCE(NULLIF(i.DoctorId, 0), NULLIF(e.DoctorId, 0)) AS DoctorId,
+                    ii.ItemType,
+                    ii.Description,
+                    ISNULL(ii.Total, 0) AS LineTotal,
+                    CASE
+                        WHEN ii.ItemType IN (3, 4)
+                             OR EXISTS (SELECT 1 FROM Services s WITH (NOLOCK) WHERE s.Name = ii.Description AND s.Category IN ('Procedure', 'Facial'))
+                             OR ii.Description LIKE '%PRP%'
+                             OR ii.Description LIKE '%FACIAL%'
+                             OR ii.Description LIKE '%Treatment%'
+                             OR ii.Description LIKE '%Cryo%'
+                             OR ii.Description LIKE '%Electro%'
+                             OR ii.Description LIKE '%Biopsy%'
+                             OR ii.Description LIKE '%Injection%'
+                             OR ii.Description LIKE '%Scar%'
+                             OR ii.Description LIKE '%Steroid%'
+                             OR ii.Description LIKE '%Peel%' THEN 1
+                        ELSE 0
+                    END AS IsProcedure
+                FROM InvoiceItems ii WITH (NOLOCK)
+                JOIN Invoices i WITH (NOLOCK) ON i.Id = ii.InvoiceId
+                LEFT JOIN Encounters e WITH (NOLOCK) ON e.Id = i.EncounterId
+                WHERE i.TenantId = @TenantId
+                  AND i.TotalAmount > 0
+                  AND i.StatusId <> 5
+                  AND (@DateFrom IS NULL OR CAST(COALESCE(i.IssueDate, i.CreatedAt) AS DATE) >= @DateFrom)
+                  AND (@DateTo IS NULL OR CAST(COALESCE(i.IssueDate, i.CreatedAt) AS DATE) <= @DateTo)
+            ),
             DocProcedures AS (
                 SELECT 
-                    de.DoctorId,
+                    DoctorId,
                     COUNT(1) AS Procedures,
-                    ISNULL(SUM(ii.Total), 0) AS ProcedureRevenue
-                FROM DocEncounters de
-                JOIN Invoices i WITH (NOLOCK) ON i.PatientId = de.PatientId AND i.IssueDate = de.EncounterDate
-                JOIN InvoiceItems ii WITH (NOLOCK) ON ii.InvoiceId = i.Id AND ii.ItemType = 4
-                GROUP BY de.DoctorId
+                    ISNULL(SUM(LineTotal), 0) AS ProcedureRevenue
+                FROM AttributedInvoiceItems
+                WHERE IsProcedure = 1 AND DoctorId IS NOT NULL
+                GROUP BY DoctorId
             ),
             DocConsultationRevenue AS (
                 SELECT 
-                    de.DoctorId,
-                    ISNULL(SUM(ii.Total), 0) AS ConsultationRevenue
-                FROM DocEncounters de
-                JOIN Invoices i WITH (NOLOCK) ON i.PatientId = de.PatientId AND i.IssueDate = de.EncounterDate
-                JOIN InvoiceItems ii WITH (NOLOCK) ON ii.InvoiceId = i.Id AND ii.ItemType = 1
-                GROUP BY de.DoctorId
+                    DoctorId,
+                    ISNULL(SUM(LineTotal), 0) AS ConsultationRevenue
+                FROM AttributedInvoiceItems
+                WHERE IsProcedure = 0 AND ItemType = 1 AND DoctorId IS NOT NULL
+                GROUP BY DoctorId
             )
             SELECT 
                 u.Id AS UserId,
@@ -479,15 +507,19 @@ public class ReportsController : ControllerBase
                 ISNULL(dp.ProcedureRevenue, 0) AS ProcedureRevenue,
                 ISNULL(cr.ConsultationRevenue, 0) + ISNULL(dp.ProcedureRevenue, 0) AS TotalRevenue
             FROM Users u WITH (NOLOCK)
-            JOIN UserRoles ur WITH (NOLOCK) ON ur.UserId = u.Id
-            JOIN Roles r WITH (NOLOCK) ON r.Id = ur.RoleId
             LEFT JOIN Staff st WITH (NOLOCK) ON st.UserId = u.Id
             LEFT JOIN Doctors d WITH (NOLOCK) ON d.StaffId = st.Id
             LEFT JOIN Specializations sp WITH (NOLOCK) ON sp.Id = d.SpecializationId
             LEFT JOIN ConsultationCounts cc ON cc.DoctorId = d.Id
             LEFT JOIN DocProcedures dp ON dp.DoctorId = d.Id
             LEFT JOIN DocConsultationRevenue cr ON cr.DoctorId = d.Id
-            WHERE (r.Name LIKE '%Doctor%' OR r.Name LIKE '%Physician%')
+            WHERE EXISTS (
+                SELECT 1
+                FROM UserRoles ur WITH (NOLOCK)
+                JOIN Roles r WITH (NOLOCK) ON r.Id = ur.RoleId
+                WHERE ur.UserId = u.Id
+                  AND (r.Name LIKE '%Doctor%' OR r.Name LIKE '%Physician%')
+            )
               AND (@Doctor IS NULL OR @Doctor = 'ALL' OR u.Username = @Doctor OR ISNULL(u.FirstName + ' ' + u.LastName, '') = @Doctor)
             ORDER BY TotalRevenue DESC, Consultations DESC";
 
@@ -540,7 +572,8 @@ public class ReportsController : ControllerBase
         [FromQuery] DateTime? dateFrom = null,
         [FromQuery] DateTime? dateTo = null,
         [FromQuery] string? category = null,
-        [FromQuery] string? doctor = null)
+        [FromQuery] string? doctor = null,
+        [FromQuery] string? paymentStatus = "PAID")
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
@@ -641,6 +674,11 @@ public class ReportsController : ControllerBase
             SELECT * FROM AllProcedures
             WHERE (@Category IS NULL OR @Category = 'ALL' OR Category = @Category)
               AND (@DoctorName IS NULL OR @DoctorName = 'ALL' OR DoctorName LIKE '%' + @DoctorName + '%')
+              AND (
+                    @PaymentStatus = 'ALL'
+                 OR (@PaymentStatus = 'PAID' AND Status = 'Paid')
+                 OR (@PaymentStatus = 'PENDING' AND Status IN ('Pending', 'Ordered'))
+              )
             ORDER BY ProcedureDate DESC, Id DESC";
 
         var rows = await conn.QueryAsync<dynamic>(sql, new {
@@ -648,7 +686,8 @@ public class ReportsController : ControllerBase
             DateFrom = dateFrom?.Date,
             DateTo = dateTo?.Date,
             Category = string.IsNullOrWhiteSpace(category) || category == "ALL" ? null : category,
-            DoctorName = string.IsNullOrWhiteSpace(doctor) || doctor == "ALL" ? null : doctor
+            DoctorName = string.IsNullOrWhiteSpace(doctor) || doctor == "ALL" ? null : doctor,
+            PaymentStatus = string.IsNullOrWhiteSpace(paymentStatus) ? "PAID" : paymentStatus.Trim().ToUpperInvariant()
         });
         return Ok(ApiResponse<object>.Ok(rows));
     }
@@ -1027,6 +1066,86 @@ public class ReportsController : ControllerBase
             DateFrom = dateFrom?.Date,
             DateTo = dateTo?.Date,
             Receptionist = string.IsNullOrWhiteSpace(receptionist) || receptionist == "ALL" ? null : receptionist
+        });
+
+        return Ok(ApiResponse<object>.Ok(rows));
+    }
+
+    [HttpGet("patient-visits")]
+    public async Task<IActionResult> GetPatientVisitReport(
+        [FromQuery] DateTime? dateFrom = null,
+        [FromQuery] DateTime? dateTo = null,
+        [FromQuery] string? visitType = "ALL",
+        [FromQuery] string? paymentStatus = "ALL")
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        using var conn = _dbFactory.CreateConnection();
+        var sql = @"
+            WITH Visits AS (
+                SELECT
+                    t.Id AS VisitId,
+                    ISNULL(p.MRN, '') AS MRN,
+                    ISNULL(p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName, 'Patient') AS PatientName,
+                    ISNULL(p.PrimaryPhone, '') AS Phone,
+                    FORMAT(CAST(t.CreatedAt AS DATE), 'yyyy-MM-dd') AS VisitDate,
+                    FORMAT(t.CreatedAt, 'HH:mm') AS VisitTime,
+                    CASE
+                        WHEN t.VisitType IN ('New', 'New Repeat', 'Repeat') THEN t.VisitType
+                        WHEN invItem.Description LIKE '%New Repeat%' THEN 'New Repeat'
+                        WHEN invItem.Description LIKE '%Repeat%' THEN 'Repeat'
+                        ELSE 'New'
+                    END AS VisitType,
+                    ISNULL(NULLIF(doc.Title, '') + ' ', 'Dr. ') + doc.FirstName + ' ' + doc.LastName AS DoctorName,
+                    ISNULL(t.ChiefComplaint, '') AS ChiefComplaint,
+                    ISNULL(inv.TotalAmount, 0) AS TotalAmount,
+                    ISNULL(inv.PaidAmount, 0) AS PaidAmount,
+                    CASE
+                        WHEN inv.Id IS NULL OR inv.TotalAmount = 0 THEN 'Free'
+                        WHEN inv.StatusId = 4 OR inv.PaidAmount >= inv.TotalAmount THEN 'Paid'
+                        ELSE 'Pending'
+                    END AS PaymentStatus
+                FROM PatientTriage t WITH (NOLOCK)
+                JOIN Patients p WITH (NOLOCK) ON p.Id = t.PatientId
+                LEFT JOIN Doctors d WITH (NOLOCK) ON d.Id = t.AssignedDoctorId
+                LEFT JOIN Staff doc WITH (NOLOCK) ON doc.Id = d.StaffId
+                OUTER APPLY (
+                    SELECT TOP 1 i.Id, i.TotalAmount, i.PaidAmount, i.StatusId
+                    FROM Invoices i WITH (NOLOCK)
+                    WHERE i.TenantId = t.TenantId
+                      AND i.PatientId = t.PatientId
+                      AND i.StatusId <> 5
+                      AND CAST(COALESCE(i.IssueDate, i.CreatedAt) AS DATE) = CAST(t.CreatedAt AS DATE)
+                    ORDER BY i.Id DESC
+                ) inv
+                OUTER APPLY (
+                    SELECT TOP 1 ii.Description
+                    FROM InvoiceItems ii WITH (NOLOCK)
+                    WHERE ii.InvoiceId = inv.Id
+                      AND ii.ItemType = 1
+                    ORDER BY ii.Id ASC
+                ) invItem
+                WHERE t.TenantId = @TenantId
+                  AND (@DateFrom IS NULL OR CAST(t.CreatedAt AS DATE) >= @DateFrom)
+                  AND (@DateTo IS NULL OR CAST(t.CreatedAt AS DATE) <= @DateTo)
+            )
+            SELECT *
+            FROM Visits
+            WHERE (@VisitType = 'ALL' OR VisitType = @VisitType)
+              AND (
+                    @PaymentStatus = 'ALL'
+                 OR (@PaymentStatus = 'PAID' AND PaymentStatus = 'Paid')
+                 OR (@PaymentStatus = 'PENDING' AND PaymentStatus = 'Pending')
+                 OR (@PaymentStatus = 'FREE' AND PaymentStatus = 'Free')
+              )
+            ORDER BY VisitDate DESC, VisitId DESC";
+
+        var rows = await conn.QueryAsync<dynamic>(sql, new
+        {
+            TenantId = tenantId,
+            DateFrom = dateFrom?.Date,
+            DateTo = dateTo?.Date,
+            VisitType = string.IsNullOrWhiteSpace(visitType) ? "ALL" : visitType.Trim(),
+            PaymentStatus = string.IsNullOrWhiteSpace(paymentStatus) ? "ALL" : paymentStatus.Trim().ToUpperInvariant()
         });
 
         return Ok(ApiResponse<object>.Ok(rows));

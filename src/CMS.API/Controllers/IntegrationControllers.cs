@@ -234,10 +234,10 @@ public class SmsController : ControllerBase
     }
 
     [HttpGet("audiences/frequent-visitors")]
-    public async Task<IActionResult> GetFrequentVisitors([FromQuery] int minVisits = 11, [FromQuery] int limit = 100)
+    public async Task<IActionResult> GetFrequentVisitors([FromQuery] int greaterThan = 10, [FromQuery] int limit = 100)
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
-        var list = await _smsService.GetFrequentVisitorPatientsAsync(tenantId, minVisits, limit);
+        var list = await _smsService.GetFrequentVisitorPatientsAsync(tenantId, greaterThan, limit);
         return Ok(ApiResponse<List<CMS.Application.Notifications.SmsAudiencePatientDto>>.Ok(list));
     }
 
@@ -246,6 +246,22 @@ public class SmsController : ControllerBase
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         var list = await _smsService.GetTopPayingPatientsAsync(tenantId, limit);
+        return Ok(ApiResponse<List<CMS.Application.Notifications.SmsAudiencePatientDto>>.Ok(list));
+    }
+
+    [HttpGet("audiences/all-customers")]
+    public async Task<IActionResult> GetAllCustomers()
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        var list = await _smsService.GetAllCustomersAsync(tenantId);
+        return Ok(ApiResponse<List<CMS.Application.Notifications.SmsAudiencePatientDto>>.Ok(list));
+    }
+
+    [HttpGet("audiences/last-patients")]
+    public async Task<IActionResult> GetLastPatients([FromQuery] int limit = 50)
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        var list = await _smsService.GetLastPatientsAsync(tenantId, limit);
         return Ok(ApiResponse<List<CMS.Application.Notifications.SmsAudiencePatientDto>>.Ok(list));
     }
 

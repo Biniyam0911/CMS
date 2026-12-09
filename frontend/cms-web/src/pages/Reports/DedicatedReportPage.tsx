@@ -78,6 +78,12 @@ const REPORT_CONFIGS: Record<string, ReportConfig> = {
     description: 'Itemized laboratory test orders, quantities, unit prices, and revenue breakdown filtered by date range. Free and waived services are excluded.',
     icon: <FlaskConical color="#0284c7" size={24} />
   },
+  REPORT_PATIENT_VISIT: {
+    title: 'Patient Visit Report',
+    category: 'Demographics & Clinical',
+    description: 'Patient visits categorized by New, New Repeat, and Repeat with visit-type count cards, payment status filters, and visit breakdown.',
+    icon: <Users color="#0d9488" size={24} />
+  },
 };
 
 export default function DedicatedReportPage({ reportType }: DedicatedReportPageProps) {
@@ -146,6 +152,9 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
   const [selectedSpecialty, setSelectedSpecialty] = useState<string>('ALL');
   const [selectedLimit, setSelectedLimit] = useState<string>('25');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [selectedProcedurePayment, setSelectedProcedurePayment] = useState<string>('PAID');
+  const [selectedVisitType, setSelectedVisitType] = useState<string>('ALL');
+  const [selectedVisitPayment, setSelectedVisitPayment] = useState<string>('ALL');
 
   // Dynamic Options
   const [doctorsList, setDoctorsList] = useState<{ id: number; name: string }[]>([]);
@@ -366,7 +375,8 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
           dateFrom,
           dateTo,
           category: selectedCategory !== 'ALL' ? selectedCategory : undefined,
-          doctor: selectedDoctor !== 'ALL' ? selectedDoctor : undefined
+          doctor: selectedDoctor !== 'ALL' ? selectedDoctor : undefined,
+          paymentStatus: selectedProcedurePayment
         });
         const raw = Array.isArray(res) ? res : (res?.data || res?.Data || []);
         const rows = raw.map((p: any) => ({
@@ -425,6 +435,15 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
         });
         const raw = Array.isArray(res) ? res : (res?.data || res?.Data || []);
         setData(raw);
+      } else if (reportType === 'REPORT_PATIENT_VISIT') {
+        const res: any = await api.get<any>('/reports/patient-visits', {
+          dateFrom,
+          dateTo,
+          visitType: selectedVisitType,
+          paymentStatus: selectedVisitPayment
+        });
+        const raw = Array.isArray(res) ? res : (res?.data || res?.Data || []);
+        setData(raw);
       }
     } catch (err) {
       console.error('Error generating report:', err);
@@ -439,7 +458,7 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
   }, [
     reportType, dateFrom, dateTo, selectedReceptionist, selectedPaymentStatus,
     selectedAgeGroup, selectedGender, selectedDoctor, selectedSpecialty,
-    selectedLimit, selectedCategory
+    selectedLimit, selectedCategory, selectedProcedurePayment, selectedVisitType, selectedVisitPayment
   ]);
 
   // Export functions
@@ -548,6 +567,16 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
     const uniqueInvoices = new Set(data.map(r => r.invoiceNo || r.InvoiceNo).filter(Boolean)).size;
     const uniqueTests = new Set(data.map(r => r.testName || r.TestName).filter(Boolean)).size;
     return { count, totalRev, totalQty, uniqueInvoices, uniqueTests };
+  }, [reportType, data]);
+
+  const patientVisitSummary = useMemo(() => {
+    if (reportType !== 'REPORT_PATIENT_VISIT') return null;
+    const totalVisits = data.length;
+    const newCount = data.filter(r => (r.visitType || r.VisitType) === 'New').length;
+    const newRepeatCount = data.filter(r => (r.visitType || r.VisitType) === 'New Repeat').length;
+    const repeatCount = data.filter(r => (r.visitType || r.VisitType) === 'Repeat').length;
+    const paidTotal = data.reduce((s, r) => s + (Number(r.paidAmount ?? r.PaidAmount) || 0), 0);
+    return { totalVisits, newCount, newRepeatCount, repeatCount, paidTotal };
   }, [reportType, data]);
 
   return (
@@ -830,6 +859,19 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
                 </select>
               </div>
 
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Payment Status</label>
+                <select
+                  value={selectedProcedurePayment}
+                  onChange={e => setSelectedProcedurePayment(e.target.value)}
+                  style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', fontSize: '0.82rem', minWidth: '150px' }}
+                >
+                  <option value="PAID">Paid Only</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="ALL">All</option>
+                </select>
+              </div>
+
               {!isNurseUser && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Report View Mode</label>
@@ -869,6 +911,39 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
                   </div>
                 </div>
               )}
+            </>
+          )}
+
+          {/* Patient Visit Report: Visit Type & Payment Filters */}
+          {reportType === 'REPORT_PATIENT_VISIT' && (
+            <>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Visit Type</label>
+                <select
+                  value={selectedVisitType}
+                  onChange={e => setSelectedVisitType(e.target.value)}
+                  style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', fontSize: '0.82rem', minWidth: '160px' }}
+                >
+                  <option value="ALL">All Visit Types</option>
+                  <option value="New">New</option>
+                  <option value="New Repeat">New Repeat</option>
+                  <option value="Repeat">Repeat</option>
+                </select>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Payment Filter</label>
+                <select
+                  value={selectedVisitPayment}
+                  onChange={e => setSelectedVisitPayment(e.target.value)}
+                  style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', fontSize: '0.82rem', minWidth: '160px' }}
+                >
+                  <option value="ALL">All Payments</option>
+                  <option value="PAID">Paid Only</option>
+                  <option value="PENDING">Pending</option>
+                  <option value="FREE">Free / Repeat</option>
+                </select>
+              </div>
             </>
           )}
 
@@ -1054,6 +1129,39 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
         </div>
       )}
 
+      {patientVisitSummary && (
+        <div className="no-print" style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, 1fr)', gap: '16px' }}>
+          <div className="glass-panel" style={{ padding: '18px' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Visits</span>
+            <div style={{ fontSize: '1.6rem', fontWeight: 800, margin: '4px 0', color: '#0284c7' }}>
+              {patientVisitSummary.totalVisits}
+            </div>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Collected: Br {patientVisitSummary.paidTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+          </div>
+          <div className="glass-panel" style={{ padding: '18px' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>New Visits</span>
+            <div style={{ fontSize: '1.6rem', fontWeight: 800, margin: '4px 0', color: '#2563eb' }}>
+              {patientVisitSummary.newCount}
+            </div>
+            <span style={{ fontSize: '0.72rem', color: '#2563eb' }}>First-time / New</span>
+          </div>
+          <div className="glass-panel" style={{ padding: '18px' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>New Repeat Visits</span>
+            <div style={{ fontSize: '1.6rem', fontWeight: 800, margin: '4px 0', color: '#d97706' }}>
+              {patientVisitSummary.newRepeatCount}
+            </div>
+            <span style={{ fontSize: '0.72rem', color: '#d97706' }}>Returning Paid Visit</span>
+          </div>
+          <div className="glass-panel" style={{ padding: '18px' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Repeat Visits</span>
+            <div style={{ fontSize: '1.6rem', fontWeight: 800, margin: '4px 0', color: '#059669' }}>
+              {patientVisitSummary.repeatCount}
+            </div>
+            <span style={{ fontSize: '0.72rem', color: '#059669' }}>Follow-up (&le;10 Days)</span>
+          </div>
+        </div>
+      )}
+
       {/* REPORT DATA TABLE */}
       <div className="glass-panel" style={{ padding: '24px' }}>
         <div className="print-only" style={{ display: 'none', marginBottom: '12px', textAlign: 'center' }}>
@@ -1210,6 +1318,19 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
                       <th>Doctor</th>
                       <th>Receptionist</th>
                       <th>Status</th>
+                    </>
+                  )}
+                  {reportType === 'REPORT_PATIENT_VISIT' && (
+                    <>
+                      <th>MRN</th>
+                      <th>Patient Name</th>
+                      <th>Phone</th>
+                      <th>Date & Time</th>
+                      <th>Visit Type</th>
+                      <th>Doctor</th>
+                      <th>Chief Complaint</th>
+                      <th style={{ textAlign: 'right' }}>Amount (Br)</th>
+                      <th>Payment Status</th>
                     </>
                   )}
                 </tr>
@@ -1378,6 +1499,40 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
                     </td>
                   </tr>
                 ))}
+
+                {reportType === 'REPORT_PATIENT_VISIT' && data.map((r, i) => {
+                  const vType = r.visitType || r.VisitType || 'New';
+                  const payStat = r.paymentStatus || r.PaymentStatus || 'Paid';
+                  return (
+                    <tr key={i}>
+                      <td style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0284c7', fontSize: '0.82em' }}>{r.mrn || r.MRN || '—'}</td>
+                      <td style={{ fontWeight: 600 }}>{r.patientName || r.PatientName}</td>
+                      <td style={{ color: 'var(--text-muted)', fontFamily: 'monospace', fontSize: '0.82rem' }}>{r.phone || r.Phone || '—'}</td>
+                      <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>{r.visitDate || r.VisitDate} {r.visitTime || r.VisitTime}</td>
+                      <td>
+                        <span
+                          className="badge"
+                          style={{
+                            background: vType === 'New' ? 'rgba(37,99,235,0.15)' : (vType === 'Repeat' ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)'),
+                            color: vType === 'New' ? '#60a5fa' : (vType === 'Repeat' ? '#34d399' : '#fbbf24')
+                          }}
+                        >
+                          {vType}
+                        </span>
+                      </td>
+                      <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>{r.doctorName || r.DoctorName || '—'}</td>
+                      <td style={{ fontSize: '0.82rem' }}>{r.chiefComplaint || r.ChiefComplaint || '—'}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, fontFamily: 'monospace' }}>
+                        Br {Number(r.totalAmount ?? r.TotalAmount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td>
+                        <span className={payStat === 'Paid' ? 'badge badge-normal' : (payStat === 'Free' ? 'badge badge-info' : 'badge badge-warning')}>
+                          {payStat === 'Free' ? 'Free / Repeat' : payStat}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

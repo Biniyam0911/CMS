@@ -4695,3 +4695,203 @@ DenyAnonymousAuthorizationRequirement: Requires an authenticated user.
 2026-12-07 19:59:35.430 +03:00 [INF] Executed action CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API) in 305.839ms
 2026-12-07 19:59:35.430 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API)'
 2026-12-07 19:59:35.430 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/notifications - 200 null application/json; charset=utf-8 307.996ms
+2026-12-07 20:40:57.677 +03:00 [WRN] Cache: Redis unavailable (It was not possible to connect to the redis server(s). Error connecting right now. To allow this multiplexer to continue retrying until it's able to connect, use abortConnect=false in your connection string or AbortOnConnectFail=false; in your code.). Using MemoryCacheService fallback
+2026-12-07 20:40:58.644 +03:00 [INF] CMS API Host starting...
+2026-12-07 20:40:58.738 +03:00 [INF] User profile is available. Using 'C:\Users\ASUS\AppData\Local\ASP.NET\DataProtection-Keys' as key repository and Windows DPAPI to encrypt keys at rest.
+2026-12-07 20:40:58.785 +03:00 [INF] [2026-12-07 20:40:58.772] LISTENER STARTED: Passively waiting for analyzer connections on 0.0.0.0:8004...
+2026-12-07 20:40:58.789 +03:00 [INF] [2026-12-07 20:40:58.789] LISTENER STARTED: Passively waiting for analyzer connections on 0.0.0.0:10001...
+2026-12-07 20:40:58.790 +03:00 [INF] [2026-12-07 20:40:58.790] LISTENER STARTED: Passively waiting for analyzer connections on 0.0.0.0:10002...
+2026-12-07 20:40:58.797 +03:00 [INF] DatabaseBackupBackgroundService is starting...
+2026-12-07 20:40:58.801 +03:00 [INF] AppointmentReminderBackgroundService is starting (day-before, same-day, and 1-hour reminder check every 1 minute).
+2026-12-07 20:40:59.375 +03:00 [INF] Now listening on: http://0.0.0.0:5010
+2026-12-07 20:40:59.375 +03:00 [INF] Now listening on: http://localhost:5010
+2026-12-07 20:40:59.376 +03:00 [INF] Application started. Press Ctrl+C to shut down.
+2026-12-07 20:40:59.376 +03:00 [INF] Hosting environment: Development
+2026-12-07 20:40:59.376 +03:00 [INF] Content root path: C:\Users\ASUS\source\repos\CMS\src\CMS.API
+2026-12-07 20:40:59.499 +03:00 [INF] Request starting HTTP/1.1 GET http://localhost:5010/api/v1/settings - null null
+2026-12-07 20:40:59.715 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:40:59.748 +03:00 [INF] Route matched with {action = "GetSettings", controller = "Settings"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSettings() on controller CMS.API.Controllers.SettingsController (CMS.API).
+2026-12-07 20:40:59.757 +03:00 [INF] Authorization failed. These requirements were not met:
+DenyAnonymousAuthorizationRequirement: Requires an authenticated user.
+2026-12-07 20:40:59.758 +03:00 [INF] Authorization failed for the request at filter 'Microsoft.AspNetCore.Mvc.Authorization.AuthorizeFilter'.
+2026-12-07 20:40:59.761 +03:00 [INF] Executing ChallengeResult with authentication schemes ([]).
+2026-12-07 20:40:59.769 +03:00 [INF] AuthenticationScheme: Bearer was challenged.
+2026-12-07 20:40:59.775 +03:00 [INF] Executed action CMS.API.Controllers.SettingsController.GetSettings (CMS.API) in 20.8248ms
+2026-12-07 20:40:59.782 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:40:59.792 +03:00 [INF] Request finished HTTP/1.1 GET http://localhost:5010/api/v1/settings - 401 0 null 297.7606ms
+2026-12-07 20:41:12.622 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - null null
+2026-12-07 20:41:12.622 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - null null
+2026-12-07 20:41:12.622 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - null null
+2026-12-07 20:41:12.622 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - null null
+2026-12-07 20:41:12.822 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:12.822 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:12.822 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:12.823 +03:00 [INF] Route matched with {action = "GetSettings", controller = "Settings"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSettings() on controller CMS.API.Controllers.SettingsController (CMS.API).
+2026-12-07 20:41:12.823 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:12.824 +03:00 [INF] Route matched with {action = "GetSettings", controller = "Settings"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSettings() on controller CMS.API.Controllers.SettingsController (CMS.API).
+2026-12-07 20:41:12.823 +03:00 [INF] Route matched with {action = "GetSettings", controller = "Settings"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSettings() on controller CMS.API.Controllers.SettingsController (CMS.API).
+2026-12-07 20:41:12.823 +03:00 [INF] Route matched with {action = "GetSettings", controller = "Settings"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSettings() on controller CMS.API.Controllers.SettingsController (CMS.API).
+2026-12-07 20:41:13.086 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.ClinicSettingDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:13.086 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.ClinicSettingDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:13.086 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.ClinicSettingDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:13.086 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.ClinicSettingDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:13.242 +03:00 [INF] Executed action CMS.API.Controllers.SettingsController.GetSettings (CMS.API) in 417.6011ms
+2026-12-07 20:41:13.242 +03:00 [INF] Executed action CMS.API.Controllers.SettingsController.GetSettings (CMS.API) in 418.0795ms
+2026-12-07 20:41:13.242 +03:00 [INF] Executed action CMS.API.Controllers.SettingsController.GetSettings (CMS.API) in 416.9537ms
+2026-12-07 20:41:13.242 +03:00 [INF] Executed action CMS.API.Controllers.SettingsController.GetSettings (CMS.API) in 418.7825ms
+2026-12-07 20:41:13.251 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:13.245 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:13.253 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:13.253 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:13.272 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - 200 null application/json; charset=utf-8 649.3984ms
+2026-12-07 20:41:13.276 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - 200 null application/json; charset=utf-8 653.5733ms
+2026-12-07 20:41:13.272 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - 200 null application/json; charset=utf-8 649.3996ms
+2026-12-07 20:41:13.275 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - 200 null application/json; charset=utf-8 653.0362ms
+2026-12-07 20:41:17.475 +03:00 [INF] Request starting HTTP/1.1 POST http://127.0.0.1:5010/api/v1/auth/login - application/json 56
+2026-12-07 20:41:17.489 +03:00 [INF] CORS policy execution successful.
+2026-12-07 20:41:17.498 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.AuthController.Login (CMS.API)'
+2026-12-07 20:41:17.532 +03:00 [INF] Route matched with {action = "Login", controller = "Auth"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] Login(CMS.Shared.DTOs.LoginRequest) on controller CMS.API.Controllers.AuthController (CMS.API).
+2026-12-07 20:41:18.152 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[CMS.Shared.DTOs.LoginResponse, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]'.
+2026-12-07 20:41:18.195 +03:00 [INF] Executed action CMS.API.Controllers.AuthController.Login (CMS.API) in 662.5332ms
+2026-12-07 20:41:18.196 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.AuthController.Login (CMS.API)'
+2026-12-07 20:41:18.197 +03:00 [INF] Request finished HTTP/1.1 POST http://127.0.0.1:5010/api/v1/auth/login - 200 null application/json; charset=utf-8 721.4031ms
+2026-12-07 20:41:18.220 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - null null
+2026-12-07 20:41:18.222 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:18.222 +03:00 [INF] Route matched with {action = "GetSettings", controller = "Settings"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSettings() on controller CMS.API.Controllers.SettingsController (CMS.API).
+2026-12-07 20:41:18.266 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.ClinicSettingDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:18.272 +03:00 [INF] Executed action CMS.API.Controllers.SettingsController.GetSettings (CMS.API) in 49.2798ms
+2026-12-07 20:41:18.273 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:18.273 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - 200 null application/json; charset=utf-8 53.3254ms
+2026-12-07 20:41:18.506 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/notifications/rules - application/json null
+2026-12-07 20:41:18.508 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.NotificationsController.GetRules (CMS.API)'
+2026-12-07 20:41:18.513 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - null null
+2026-12-07 20:41:18.514 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:18.514 +03:00 [INF] Route matched with {action = "GetSettings", controller = "Settings"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSettings() on controller CMS.API.Controllers.SettingsController (CMS.API).
+2026-12-07 20:41:18.527 +03:00 [INF] Route matched with {action = "GetRules", controller = "Notifications"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetRules() on controller CMS.API.Controllers.NotificationsController (CMS.API).
+2026-12-07 20:41:18.536 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.ClinicSettingDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:18.539 +03:00 [INF] Executed action CMS.API.Controllers.SettingsController.GetSettings (CMS.API) in 24.3389ms
+2026-12-07 20:41:18.539 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:18.540 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - 200 null application/json; charset=utf-8 27.0836ms
+2026-12-07 20:41:18.551 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Object, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:18.559 +03:00 [INF] Executed action CMS.API.Controllers.NotificationsController.GetRules (CMS.API) in 31.6275ms
+2026-12-07 20:41:18.560 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.NotificationsController.GetRules (CMS.API)'
+2026-12-07 20:41:18.560 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/notifications/rules - 200 null application/json; charset=utf-8 54.475ms
+2026-12-07 20:41:18.588 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - null null
+2026-12-07 20:41:18.592 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:18.592 +03:00 [INF] Route matched with {action = "GetSettings", controller = "Settings"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSettings() on controller CMS.API.Controllers.SettingsController (CMS.API).
+2026-12-07 20:41:18.609 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.ClinicSettingDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:18.611 +03:00 [INF] Executed action CMS.API.Controllers.SettingsController.GetSettings (CMS.API) in 17.4627ms
+2026-12-07 20:41:18.611 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:18.611 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - 200 null application/json; charset=utf-8 23.0668ms
+2026-12-07 20:41:19.112 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/notifications/rules - application/json null
+2026-12-07 20:41:19.118 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.NotificationsController.GetRules (CMS.API)'
+2026-12-07 20:41:19.118 +03:00 [INF] Route matched with {action = "GetRules", controller = "Notifications"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetRules() on controller CMS.API.Controllers.NotificationsController (CMS.API).
+2026-12-07 20:41:19.130 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Object, System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:19.131 +03:00 [INF] Executed action CMS.API.Controllers.NotificationsController.GetRules (CMS.API) in 12.1162ms
+2026-12-07 20:41:19.131 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.NotificationsController.GetRules (CMS.API)'
+2026-12-07 20:41:19.132 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/notifications/rules - 200 null application/json; charset=utf-8 19.464ms
+2026-12-07 20:41:19.241 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/notifications - application/json null
+2026-12-07 20:41:19.241 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - null null
+2026-12-07 20:41:19.243 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:19.243 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API)'
+2026-12-07 20:41:19.243 +03:00 [INF] Route matched with {action = "GetSettings", controller = "Settings"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSettings() on controller CMS.API.Controllers.SettingsController (CMS.API).
+2026-12-07 20:41:19.255 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.ClinicSettingDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:19.256 +03:00 [INF] Executed action CMS.API.Controllers.SettingsController.GetSettings (CMS.API) in 12.5462ms
+2026-12-07 20:41:19.257 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:19.257 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - 200 null application/json; charset=utf-8 16.1107ms
+2026-12-07 20:41:19.260 +03:00 [INF] Route matched with {action = "GetNotifications", controller = "Notifications"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetNotifications(System.Nullable`1[System.Int32], System.String) on controller CMS.API.Controllers.NotificationsController (CMS.API).
+2026-12-07 20:41:19.267 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - null null
+2026-12-07 20:41:19.269 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:19.270 +03:00 [INF] Route matched with {action = "GetSettings", controller = "Settings"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSettings() on controller CMS.API.Controllers.SettingsController (CMS.API).
+2026-12-07 20:41:19.274 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.ClinicSettingDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:19.276 +03:00 [INF] Executed action CMS.API.Controllers.SettingsController.GetSettings (CMS.API) in 6.3316ms
+2026-12-07 20:41:19.276 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:19.278 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - 200 null application/json; charset=utf-8 10.2234ms
+2026-12-07 20:41:19.284 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - null null
+2026-12-07 20:41:19.285 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:19.286 +03:00 [INF] Route matched with {action = "GetSettings", controller = "Settings"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSettings() on controller CMS.API.Controllers.SettingsController (CMS.API).
+2026-12-07 20:41:19.292 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.ClinicSettingDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:19.297 +03:00 [INF] Executed action CMS.API.Controllers.SettingsController.GetSettings (CMS.API) in 10.8062ms
+2026-12-07 20:41:19.297 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SettingsController.GetSettings (CMS.API)'
+2026-12-07 20:41:19.299 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/settings - 200 null application/json; charset=utf-8 15.3524ms
+2026-12-07 20:41:19.340 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.NotificationItemDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:19.388 +03:00 [INF] Executed action CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API) in 127.9255ms
+2026-12-07 20:41:19.389 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API)'
+2026-12-07 20:41:19.389 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/notifications - 200 null application/json; charset=utf-8 148.1092ms
+2026-12-07 20:41:19.395 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/notifications - application/json null
+2026-12-07 20:41:19.397 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API)'
+2026-12-07 20:41:19.397 +03:00 [INF] Route matched with {action = "GetNotifications", controller = "Notifications"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetNotifications(System.Nullable`1[System.Int32], System.String) on controller CMS.API.Controllers.NotificationsController (CMS.API).
+2026-12-07 20:41:19.398 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.NotificationItemDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:19.401 +03:00 [INF] Executed action CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API) in 3.5908ms
+2026-12-07 20:41:19.401 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API)'
+2026-12-07 20:41:19.402 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/notifications - 200 null application/json; charset=utf-8 6.6911ms
+2026-12-07 20:41:19.408 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/notifications - application/json null
+2026-12-07 20:41:19.409 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API)'
+2026-12-07 20:41:19.410 +03:00 [INF] Route matched with {action = "GetNotifications", controller = "Notifications"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetNotifications(System.Nullable`1[System.Int32], System.String) on controller CMS.API.Controllers.NotificationsController (CMS.API).
+2026-12-07 20:41:19.410 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.NotificationItemDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:19.413 +03:00 [INF] Executed action CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API) in 3.3796ms
+2026-12-07 20:41:19.414 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API)'
+2026-12-07 20:41:19.414 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/notifications - 200 null application/json; charset=utf-8 6.5647ms
+2026-12-07 20:41:19.424 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/notifications - application/json null
+2026-12-07 20:41:19.425 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API)'
+2026-12-07 20:41:19.425 +03:00 [INF] Route matched with {action = "GetNotifications", controller = "Notifications"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetNotifications(System.Nullable`1[System.Int32], System.String) on controller CMS.API.Controllers.NotificationsController (CMS.API).
+2026-12-07 20:41:19.426 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.NotificationItemDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:19.428 +03:00 [INF] Executed action CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API) in 2.5796ms
+2026-12-07 20:41:19.428 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.NotificationsController.GetNotifications (CMS.API)'
+2026-12-07 20:41:19.429 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/notifications - 200 null application/json; charset=utf-8 4.8394ms
+2026-12-07 20:41:19.654 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/dashboard/metrics - null null
+2026-12-07 20:41:19.655 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.DashboardController.GetMetrics (CMS.API)'
+2026-12-07 20:41:19.663 +03:00 [INF] Route matched with {action = "GetMetrics", controller = "Dashboard"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetMetrics() on controller CMS.API.Controllers.DashboardController (CMS.API).
+2026-12-07 20:41:20.047 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[CMS.Shared.DTOs.DashboardMetricsDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]'.
+2026-12-07 20:41:20.136 +03:00 [INF] Executed action CMS.API.Controllers.DashboardController.GetMetrics (CMS.API) in 472.5733ms
+2026-12-07 20:41:20.136 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.DashboardController.GetMetrics (CMS.API)'
+2026-12-07 20:41:20.136 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/dashboard/metrics - 200 null application/json; charset=utf-8 482.3805ms
+2026-12-07 20:41:20.144 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/dashboard/metrics - null null
+2026-12-07 20:41:20.145 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.DashboardController.GetMetrics (CMS.API)'
+2026-12-07 20:41:20.146 +03:00 [INF] Route matched with {action = "GetMetrics", controller = "Dashboard"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetMetrics() on controller CMS.API.Controllers.DashboardController (CMS.API).
+2026-12-07 20:41:20.355 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[CMS.Shared.DTOs.DashboardMetricsDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]'.
+2026-12-07 20:41:20.357 +03:00 [INF] Executed action CMS.API.Controllers.DashboardController.GetMetrics (CMS.API) in 210.4561ms
+2026-12-07 20:41:20.357 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.DashboardController.GetMetrics (CMS.API)'
+2026-12-07 20:41:20.358 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/dashboard/metrics - 200 null application/json; charset=utf-8 213.5514ms
+2026-12-07 20:41:23.485 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/integrations - application/json null
+2026-12-07 20:41:23.488 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.IntegrationsController.GetIntegrations (CMS.API)'
+2026-12-07 20:41:23.490 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/sms/config - application/json null
+2026-12-07 20:41:23.491 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SmsController.GetAfroMessageConfig (CMS.API)'
+2026-12-07 20:41:23.492 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/sms/logs - application/json null
+2026-12-07 20:41:23.500 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SmsController.GetSmsLogs (CMS.API)'
+2026-12-07 20:41:23.501 +03:00 [INF] Route matched with {action = "GetIntegrations", controller = "Integrations"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetIntegrations() on controller CMS.API.Controllers.IntegrationsController (CMS.API).
+2026-12-07 20:41:23.502 +03:00 [INF] Route matched with {action = "GetAfroMessageConfig", controller = "Sms"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetAfroMessageConfig() on controller CMS.API.Controllers.SmsController (CMS.API).
+2026-12-07 20:41:23.510 +03:00 [INF] Route matched with {action = "GetSmsLogs", controller = "Sms"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSmsLogs(Int32, System.Nullable`1[System.Int32]) on controller CMS.API.Controllers.SmsController (CMS.API).
+2026-12-07 20:41:23.529 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.IntegrationConfigDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:23.537 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.SmsLogItemDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:23.538 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[CMS.Shared.DTOs.AfroMessageConfigDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]'.
+2026-12-07 20:41:23.541 +03:00 [INF] Executed action CMS.API.Controllers.IntegrationsController.GetIntegrations (CMS.API) in 40.1614ms
+2026-12-07 20:41:23.542 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.IntegrationsController.GetIntegrations (CMS.API)'
+2026-12-07 20:41:23.542 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/integrations - 200 null application/json; charset=utf-8 56.5396ms
+2026-12-07 20:41:23.547 +03:00 [INF] Executed action CMS.API.Controllers.SmsController.GetAfroMessageConfig (CMS.API) in 44.2157ms
+2026-12-07 20:41:23.547 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SmsController.GetAfroMessageConfig (CMS.API)'
+2026-12-07 20:41:23.547 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/sms/config - 200 null application/json; charset=utf-8 57.5352ms
+2026-12-07 20:41:23.550 +03:00 [INF] Executed action CMS.API.Controllers.SmsController.GetSmsLogs (CMS.API) in 39.9052ms
+2026-12-07 20:41:23.550 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SmsController.GetSmsLogs (CMS.API)'
+2026-12-07 20:41:23.551 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/sms/logs - 200 null application/json; charset=utf-8 58.2695ms
+2026-12-07 20:41:23.553 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/integrations - application/json null
+2026-12-07 20:41:23.554 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.IntegrationsController.GetIntegrations (CMS.API)'
+2026-12-07 20:41:23.555 +03:00 [INF] Route matched with {action = "GetIntegrations", controller = "Integrations"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetIntegrations() on controller CMS.API.Controllers.IntegrationsController (CMS.API).
+2026-12-07 20:41:23.556 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/sms/config - application/json null
+2026-12-07 20:41:23.557 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.IntegrationConfigDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:23.558 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SmsController.GetAfroMessageConfig (CMS.API)'
+2026-12-07 20:41:23.558 +03:00 [INF] Route matched with {action = "GetAfroMessageConfig", controller = "Sms"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetAfroMessageConfig() on controller CMS.API.Controllers.SmsController (CMS.API).
+2026-12-07 20:41:23.558 +03:00 [INF] Executed action CMS.API.Controllers.IntegrationsController.GetIntegrations (CMS.API) in 3.2286ms
+2026-12-07 20:41:23.558 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.IntegrationsController.GetIntegrations (CMS.API)'
+2026-12-07 20:41:23.559 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/integrations - 200 null application/json; charset=utf-8 5.2968ms
+2026-12-07 20:41:23.560 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[CMS.Shared.DTOs.AfroMessageConfigDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]'.
+2026-12-07 20:41:23.561 +03:00 [INF] Executed action CMS.API.Controllers.SmsController.GetAfroMessageConfig (CMS.API) in 3.0693ms
+2026-12-07 20:41:23.561 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SmsController.GetAfroMessageConfig (CMS.API)'
+2026-12-07 20:41:23.562 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/sms/config - 200 null application/json; charset=utf-8 5.2404ms
+2026-12-07 20:41:23.566 +03:00 [INF] Request starting HTTP/1.1 GET http://127.0.0.1:5010/api/v1/sms/logs - application/json null
+2026-12-07 20:41:23.567 +03:00 [INF] Executing endpoint 'CMS.API.Controllers.SmsController.GetSmsLogs (CMS.API)'
+2026-12-07 20:41:23.567 +03:00 [INF] Route matched with {action = "GetSmsLogs", controller = "Sms"}. Executing controller action with signature System.Threading.Tasks.Task`1[Microsoft.AspNetCore.Mvc.IActionResult] GetSmsLogs(Int32, System.Nullable`1[System.Int32]) on controller CMS.API.Controllers.SmsController (CMS.API).
+2026-12-07 20:41:23.570 +03:00 [INF] Executing OkObjectResult, writing value of type 'CMS.Shared.DTOs.ApiResponse`1[[System.Collections.Generic.List`1[[CMS.Shared.DTOs.SmsLogItemDto, CMS.Shared, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]], System.Private.CoreLib, Version=8.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]'.
+2026-12-07 20:41:23.573 +03:00 [INF] Executed action CMS.API.Controllers.SmsController.GetSmsLogs (CMS.API) in 5.6493ms
+2026-12-07 20:41:23.573 +03:00 [INF] Executed endpoint 'CMS.API.Controllers.SmsController.GetSmsLogs (CMS.API)'
+2026-12-07 20:41:23.574 +03:00 [INF] Request finished HTTP/1.1 GET http://127.0.0.1:5010/api/v1/sms/logs - 200 null application/json; charset=utf-8 8.155ms

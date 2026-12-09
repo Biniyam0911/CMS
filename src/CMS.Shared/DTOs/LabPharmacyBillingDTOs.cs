@@ -89,6 +89,7 @@ public record PrescriptionDto(
 public record CreatePrescriptionItemDto
 {
     public int? DrugId { get; init; }
+    public string? DrugName { get; init; } = string.Empty;
     public string? Dosage { get; init; } = string.Empty;
     public string? Frequency { get; init; } = string.Empty;
     public string? Route { get; init; } = string.Empty;
@@ -98,9 +99,10 @@ public record CreatePrescriptionItemDto
 
     public CreatePrescriptionItemDto() { }
 
-    public CreatePrescriptionItemDto(int? drugId, string? dosage, string? frequency, string? duration, int? quantity, string? instructions, string? route = null)
+    public CreatePrescriptionItemDto(int? drugId, string? dosage, string? frequency, string? duration, int? quantity, string? instructions, string? route = null, string? drugName = null)
     {
         DrugId = drugId;
+        DrugName = drugName;
         Dosage = dosage;
         Frequency = frequency;
         Duration = duration;

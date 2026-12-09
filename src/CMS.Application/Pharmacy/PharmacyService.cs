@@ -242,9 +242,13 @@ public class PharmacyService
         // 4. Insert Prescription Items
         if (dto.Items != null && dto.Items.Count > 0)
         {
+            await conn.ExecuteAsync(@"
+                IF COL_LENGTH('PrescriptionItems', 'DrugName') IS NULL
+                    ALTER TABLE PrescriptionItems ADD DrugName NVARCHAR(255) NULL;");
+
             var sqlItem = @"
-                INSERT INTO PrescriptionItems (PrescriptionId, DrugId, Dosage, Frequency, Route, DurationDays, Quantity, Instructions)
-                VALUES (@PrescriptionId, @DrugId, @Dosage, @Frequency, @Route, @DurationDays, @Quantity, @Instructions);";
+                INSERT INTO PrescriptionItems (PrescriptionId, DrugId, DrugName, Dosage, Frequency, Route, DurationDays, Quantity, Instructions)
+                VALUES (@PrescriptionId, @DrugId, @DrugName, @Dosage, @Frequency, @Route, @DurationDays, @Quantity, @Instructions);";
 
             foreach (var item in dto.Items)
             {
@@ -289,6 +293,7 @@ public class PharmacyService
                 await conn.ExecuteAsync(sqlItem, new {
                     PrescriptionId = pId,
                     DrugId = validDrugId,
+                    DrugName = string.IsNullOrWhiteSpace(item.DrugName) ? null : item.DrugName.Trim(),
                     Dosage = string.IsNullOrWhiteSpace(item.Dosage) ? null : item.Dosage.Trim(),
                     Frequency = string.IsNullOrWhiteSpace(item.Frequency) ? null : item.Frequency.Trim(),
                     Route = string.IsNullOrWhiteSpace(item.Route) ? null : item.Route.Trim(),
@@ -403,9 +408,14 @@ public class PharmacyService
 
         if (pIds.Any())
         {
+            await conn.ExecuteAsync(@"
+                IF COL_LENGTH('PrescriptionItems', 'DrugName') IS NULL
+                    ALTER TABLE PrescriptionItems ADD DrugName NVARCHAR(255) NULL;");
+
             var itemsSql = @"
                 SELECT pi.Id, pi.PrescriptionId, pi.DrugId, 
                        COALESCE(
+                           NULLIF(pi.DrugName, ''),
                            NULLIF(d.GenericName, ''),
                            NULLIF(d.BrandName, ''),
                            NULLIF(pi.Instructions, ''),
