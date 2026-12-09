@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Bell, Clock, LucideIcon, Check, CheckCheck, X, AlertTriangle,
   Flame, Pill, FlaskConical, DollarSign, Activity, ChevronRight,
-  Settings, HeartPulse, Stethoscope, FileHeart, ShieldCheck, Building, Cross, Menu, ShoppingCart
+  Settings, HeartPulse, Stethoscope, FileHeart, ShieldCheck, Building, Cross, Menu, ShoppingCart, Star
 } from 'lucide-react';
 import { api } from '../api/apiClient';
 import { ModuleKey } from './Sidebar';
@@ -48,7 +48,16 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [filter, setFilter] = useState<'all' | 'unread' | 'critical'>('all');
   const [activeToast, setActiveToast] = useState<NotificationItem | null>(null);
+  const [emrPatient, setEmrPatient] = useState<any>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleEmrPatient = (e: Event) => {
+      setEmrPatient((e as CustomEvent).detail || null);
+    };
+    window.addEventListener('emr_patient_state', handleEmrPatient);
+    return () => window.removeEventListener('emr_patient_state', handleEmrPatient);
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date().toLocaleTimeString()), 1000);
@@ -244,6 +253,24 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
               >
                 <Menu size={22} />
               </button>
+            )}
+            {isEmrMode && emrPatient && (
+              <div style={{ display: 'flex', gap: '14px', fontSize: '0.8rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                <div><span style={{ color: 'var(--text-muted)' }}>Card No:</span> <strong style={{ color: '#0369a1', fontFamily: 'monospace' }}>{emrPatient.mrn}</strong></div>
+                <div><span style={{ color: 'var(--text-muted)' }}>Age/Gender:</span> <strong>{emrPatient.age !== null && emrPatient.age !== undefined && emrPatient.age !== '' ? `${emrPatient.age} yrs` : 'N/A'} / {emrPatient.gender || 'N/A'}</strong></div>
+                {emrPatient.blood ? (
+                  <div><span style={{ color: 'var(--text-muted)' }}>Blood:</span> <strong style={{ color: '#e11d48' }}>{emrPatient.blood}</strong></div>
+                ) : null}
+                <div><span style={{ color: 'var(--text-muted)' }}>Allergies:</span> <span className="badge badge-critical">{emrPatient.allergies}</span></div>
+                <div><span style={{ color: 'var(--text-muted)' }}>Payment:</span> <span className="badge badge-info">{emrPatient.insurance}</span></div>
+                {(emrPatient.isVip || (emrPatient.serviceName && emrPatient.serviceName.toLowerCase().includes('vip'))) && (
+                  <div>
+                    <span className="badge" style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)', color: '#ffffff', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: '4px', boxShadow: '0 1px 3px rgba(124,58,237,0.3)' }}>
+                      <Star size={11} fill="#fbbf24" stroke="#fbbf24" /> VIP Patient {emrPatient.serviceName ? `• ${emrPatient.serviceName}` : ''}
+                    </span>
+                  </div>
+                )}
+              </div>
             )}
             {!isEmrMode && (
               <>
@@ -615,49 +642,51 @@ export default function Header({ title, subtitle, user, clinicName, appIconName 
             )}
           </div>
 
-          {/* User Profile Badge */}
-          <div
-            onClick={() => onNavigateModule?.('CHANGE_PASSWORD')}
-            title={`Logged in as ${user?.username || 'user'} — Click to Change Password`}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '9px',
-              padding: '4px 12px 4px 5px',
-              borderRadius: '24px',
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border-color)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease'
-            }}
-          >
+          {/* User Profile Badge (hidden in EMR mode) */}
+          {!isEmrMode && (
             <div
+              onClick={() => onNavigateModule?.('CHANGE_PASSWORD')}
+              title={`Logged in as ${user?.username || 'user'} — Click to Change Password`}
               style={{
-                width: '28px',
-                height: '28px',
-                borderRadius: '50%',
-                background: 'linear-gradient(135deg, #0284c7, #0369a1)',
-                border: '1.5px solid #bae6fd',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 600,
-                fontSize: '0.75rem',
-                color: '#fff'
+                gap: '9px',
+                padding: '4px 12px 4px 5px',
+                borderRadius: '24px',
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border-color)',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.03)',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease'
               }}
             >
-              {user?.username?.substring(0, 2).toUpperCase() || 'SA'}
-            </div>
-            <div>
-              <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-main)', lineHeight: 1.1 }}>
-                {user?.username || 'SuperAdmin'}
+              <div
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '50%',
+                  background: 'linear-gradient(135deg, #0284c7, #0369a1)',
+                  border: '1.5px solid #bae6fd',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontWeight: 600,
+                  fontSize: '0.75rem',
+                  color: '#fff'
+                }}
+              >
+                {user?.username?.substring(0, 2).toUpperCase() || 'SA'}
               </div>
-              <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>
-                {user?.roles?.[0] || 'Doctor'}
+              <div>
+                <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-main)', lineHeight: 1.1 }}>
+                  {user?.username || 'SuperAdmin'}
+                </div>
+                <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>
+                  {user?.roles?.[0] || 'Doctor'}
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </header>
 

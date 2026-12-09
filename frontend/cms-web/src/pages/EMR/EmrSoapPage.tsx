@@ -572,6 +572,11 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
     }
   }, [selectedDoctorId, availableDoctors, currentUser]);
 
+  // Sync loaded patient demographics to top Header when in EMR module
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('emr_patient_state', { detail: activePatient }));
+  }, [activePatient]);
+
   // Listen for top Header modal triggers when in EMR module
   useEffect(() => {
     const onOpenPrescribe = () => setShowPrescribeModal(true);
@@ -581,6 +586,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
     return () => {
       window.removeEventListener('emr_open_prescribe', onOpenPrescribe);
       window.removeEventListener('emr_open_order', onOpenOrder);
+      window.dispatchEvent(new CustomEvent('emr_patient_state', { detail: null }));
     };
   }, []);
 
@@ -2472,28 +2478,6 @@ export default function EmrSoapPage({ selectedPatientId, currentUser }: EmrSoapP
       {orderDispatchedToast && (
         <div style={{ position: 'fixed', top: '20px', right: '20px', zIndex: 9999, padding: '12px 18px', borderRadius: '8px', background: '#059669', color: '#ffffff', boxShadow: '0 8px 24px rgba(0,0,0,0.18)', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, fontSize: '0.85rem' }}>
           <CheckCircle size={18} /> {orderDispatchedToast}
-        </div>
-      )}
-
-      {/* Loaded Patient Profile Bar */}
-      {activePatient && (
-        <div className="glass-panel" style={{ padding: '12px 20px', marginBottom: '18px', background: '#ffffff', border: '1px solid var(--border-color)' }}>
-          <div style={{ display: 'flex', gap: '16px', fontSize: '0.8rem', flexWrap: 'wrap' }}>
-            <div><span style={{ color: 'var(--text-muted)' }}>Card No:</span> <strong style={{ color: '#0369a1', fontFamily: 'monospace' }}>{activePatient.mrn}</strong></div>
-            <div><span style={{ color: 'var(--text-muted)' }}>Age/Gender:</span> <strong>{activePatient.age !== null && activePatient.age !== undefined && activePatient.age !== '' ? `${activePatient.age} yrs` : 'N/A'} / {activePatient.gender || 'N/A'}</strong></div>
-            {activePatient.blood ? (
-              <div><span style={{ color: 'var(--text-muted)' }}>Blood:</span> <strong style={{ color: '#e11d48' }}>{activePatient.blood}</strong></div>
-            ) : null}
-            <div><span style={{ color: 'var(--text-muted)' }}>Allergies:</span> <span className="badge badge-critical">{activePatient.allergies}</span></div>
-            <div><span style={{ color: 'var(--text-muted)' }}>Payment:</span> <span className="badge badge-info">{activePatient.insurance}</span></div>
-            {(activePatient.isVip || (activePatient.serviceName && activePatient.serviceName.toLowerCase().includes('vip'))) && (
-              <div>
-                <span className="badge" style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)', color: '#ffffff', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: '4px', boxShadow: '0 1px 3px rgba(124,58,237,0.3)' }}>
-                  <Star size={11} fill="#fbbf24" stroke="#fbbf24" /> VIP Patient {activePatient.serviceName ? `• ${activePatient.serviceName}` : ''}
-                </span>
-              </div>
-            )}
-          </div>
         </div>
       )}
 
