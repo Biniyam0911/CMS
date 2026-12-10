@@ -4712,8 +4712,8 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                   )}
                 </div>
 
-                {/* RIGHT PANEL (420px): Prescription Basket Review */}
-                <div style={{ width: '420px', flexShrink: 0, background: '#f8fafc', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                {/* RIGHT PANEL (490px): Prescription Basket Styled Exactly Like Printout Format */}
+                <div style={{ width: '490px', flexShrink: 0, background: '#f8fafc', display: 'flex', flexDirection: 'column', overflow: 'hidden', borderLeft: '1px solid #e2e8f0' }}>
                   
                   {/* Basket Header */}
                   <div style={{ padding: '12px 18px', borderBottom: '1px solid #e2e8f0', background: '#f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -4732,8 +4732,8 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                     )}
                   </div>
 
-                  {/* Basket Items List */}
-                  <div style={{ flex: 1, overflowY: 'auto', padding: '10px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {/* Printout-Styled Slip Container */}
+                  <div style={{ flex: 1, overflowY: 'auto', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     <datalist id="rx-frequency-options">
                       <option value="Once Daily (OD)" />
                       <option value="Twice Daily (BID)" />
@@ -4754,15 +4754,15 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                       });
                       if (todaysPrev.length === 0) return null;
                       return (
-                        <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '10px 12px' }}>
-                          <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#1e40af', marginBottom: '6px' }}>
+                        <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '8px 12px' }}>
+                          <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#1e40af', marginBottom: '4px' }}>
                             Previous Prescription(s) Today ({todaysPrev.length})
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '115px', overflowY: 'auto' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '95px', overflowY: 'auto' }}>
                             {todaysPrev.map((rx: any, rIdx: number) => {
                               const itemsList = rx.items || rx.Items || [];
                               return itemsList.map((it: any, iIdx: number) => (
-                                <div key={`${rIdx}-${iIdx}`} style={{ fontSize: '0.73rem', color: '#1e3a8a', display: 'flex', justifyContent: 'space-between', gap: '8px', borderBottom: '1px dashed #dbeafe', paddingBottom: '3px' }}>
+                                <div key={`${rIdx}-${iIdx}`} style={{ fontSize: '0.71rem', color: '#1e3a8a', display: 'flex', justifyContent: 'space-between', gap: '8px', borderBottom: '1px dashed #dbeafe', paddingBottom: '2px' }}>
                                   <span style={{ fontWeight: 600 }}>{it.drugName || it.DrugName || it.instructions || 'Medication'}</span>
                                   <span style={{ color: '#2563eb', whiteSpace: 'nowrap' }}>{it.frequency || it.Frequency || '—'}</span>
                                 </div>
@@ -4773,93 +4773,132 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                       );
                     })()}
 
-                    {prescribeBasket.length === 0 ? (
-                      <div style={{ textAlign: 'center', padding: '50px 20px', color: '#94a3b8', fontSize: '0.8rem' }}>
-                        <Pill size={32} color="#cbd5e1" style={{ margin: '0 auto 10px', display: 'block' }} />
-                        <p style={{ margin: '0 0 4px 0', fontWeight: 700, color: '#64748b' }}>No medications in prescription</p>
-                        <p style={{ margin: 0, fontSize: '0.72rem' }}>Check items from Pharmacy category or write custom medications on the left.</p>
-                      </div>
-                    ) : (
-                      prescribeBasket.map((item) => (
-                        <div
-                          key={item.id}
-                          style={{
-                            background: '#ffffff',
-                            borderRadius: '10px',
-                            border: '1px solid #e2e8f0',
-                            padding: '12px',
-                            boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
-                          }}
-                        >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '8px' }}>
-                            <div style={{ flex: 1 }}>
-                              <input
-                                type="text"
-                                value={item.drugName}
-                                onChange={e => handleUpdatePrescribeItem(item.id, 'drugName', e.target.value)}
-                                placeholder="Medication name for this Rx..."
-                                style={{
-                                  width: '100%',
-                                  fontWeight: 700,
-                                  fontSize: '0.82rem',
-                                  color: '#0f172a',
-                                  padding: '5px 8px',
-                                  borderRadius: '6px',
-                                  border: '1px solid #cbd5e1',
-                                  background: '#ffffff',
-                                  marginBottom: '4px'
-                                }}
-                              />
-                              <span style={{
-                                fontSize: '0.66rem',
-                                padding: '1px 6px',
-                                borderRadius: '4px',
-                                fontWeight: 700,
-                                background: item.isCustom ? '#fef3c7' : '#ecfdf5',
-                                color: item.isCustom ? '#b45309' : '#047857'
-                              }}>
-                                {item.isCustom ? 'Custom Prescription' : 'Pharmacy Formulary'}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveFromPrescribeBasket(item.id)}
-                              style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '2px' }}
-                            >
-                              <X size={15} />
-                            </button>
-                          </div>
-
-                          <div style={{ marginTop: '6px' }}>
-                            <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>
-                              Frequency
-                            </label>
-                            <input
-                              type="text"
-                              list="rx-frequency-options"
-                              value={item.frequency}
-                              onChange={e => handleUpdatePrescribeItem(item.id, 'frequency', e.target.value)}
-                              placeholder="e.g. Twice Daily (BID), OD, TID..."
-                              style={{
-                                width: '100%',
-                                fontSize: '0.76rem',
-                                padding: '5px 8px',
-                                borderRadius: '6px',
-                                border: '1px solid #cbd5e1',
-                                background: '#ffffff',
-                                color: '#0f172a'
-                              }}
-                            />
-                          </div>
-
-                          {item.instructions ? (
-                            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '6px', fontStyle: 'italic' }}>
-                              {item.instructions}
-                            </div>
-                          ) : null}
+                    {/* Exact Printout Slip Format */}
+                    <div style={{ background: '#ffffff', border: '1px solid #d6cec2', padding: '14px 16px', color: '#1c1917', fontFamily: "'Plus Jakarta Sans', Arial, sans-serif", borderRadius: '4px', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>
+                      {/* Header with Clinic & Doctor */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #059669', paddingBottom: '10px', marginBottom: '12px', gap: '8px' }}>
+                        <div>
+                          <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#059669' }}>Huderma Dermatology Specialty Clinic</div>
+                          <div style={{ fontSize: '0.66rem', color: '#64748b', marginTop: '1px' }}>Department of Outpatient Consultation &amp; Clinical Care</div>
+                          <div style={{ fontSize: '0.64rem', color: '#64748b' }}>Tel: +251 949 74 44 44 | Addis Ababa, Ethiopia</div>
                         </div>
-                      ))
-                    )}
+                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                          <div style={{ fontWeight: 800, fontSize: '0.8rem', color: '#0f172a' }}>{certDoctorName}</div>
+                          <div style={{ fontSize: '0.66rem', color: '#059669', fontWeight: 600 }}>{certDoctorTitle}</div>
+                          <div style={{ fontSize: '0.64rem', color: '#64748b', marginTop: '1px' }}>Date: {new Date().toLocaleDateString()}</div>
+                        </div>
+                      </div>
+
+                      {/* Patient Details Banner */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '6px', background: '#f8fafc', padding: '7px 10px', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '0.66rem', marginBottom: '10px' }}>
+                        <div><strong>Patient:</strong> {activePatient?.name || 'Walk-in Patient'}</div>
+                        <div><strong>MRN / Card:</strong> <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{activePatient?.mrn || 'N/A'}</span></div>
+                        <div><strong>Age / Sex:</strong> {activePatient?.age ? `${activePatient.age}y` : 'Adult'} · {activePatient?.gender || 'N/A'}</div>
+                        <div style={{ gridColumn: '1 / -1', borderTop: '1px solid #e2e8f0', paddingTop: '4px', color: '#334155' }}>
+                          <strong>Clinical Diagnosis / Indication:</strong> {diagnosis || 'Clinical Consultation'}
+                        </div>
+                      </div>
+
+                      {/* Rx Heading */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px' }}>
+                        <span style={{ fontSize: '1.15rem', fontWeight: 900, fontFamily: 'serif', color: '#059669', fontStyle: 'italic', lineHeight: 1 }}>℞</span>
+                        <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Prescription Orders</span>
+                      </div>
+
+                      {/* Items Table matching printout */}
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.72rem', marginBottom: '14px' }}>
+                        <thead>
+                          <tr style={{ background: '#f1f5f9', borderBottom: '1.5px solid #cbd5e1', textAlign: 'left' }}>
+                            <th style={{ padding: '5px 6px', width: '24px' }}>#</th>
+                            <th style={{ padding: '5px 6px' }}>Prescribed Medication</th>
+                            <th style={{ padding: '5px 6px', width: '135px' }}>Frequency</th>
+                            <th style={{ padding: '5px 4px', width: '24px' }}></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {prescribeBasket.length === 0 ? (
+                            <tr>
+                              <td colSpan={4} style={{ textAlign: 'center', padding: '26px 10px', color: '#94a3b8', fontSize: '0.74rem' }}>
+                                No medications added yet. Select items from the left to populate this prescription slip.
+                              </td>
+                            </tr>
+                          ) : (
+                            prescribeBasket.map((item, idx) => (
+                              <tr key={item.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                                <td style={{ padding: '6px 6px', fontWeight: 700, color: '#64748b', verticalAlign: 'top' }}>{idx + 1}.</td>
+                                <td style={{ padding: '5px 6px', verticalAlign: 'top' }}>
+                                  <input
+                                    type="text"
+                                    value={item.drugName}
+                                    onChange={e => handleUpdatePrescribeItem(item.id, 'drugName', e.target.value)}
+                                    placeholder="Medication name..."
+                                    style={{
+                                      width: '100%',
+                                      fontWeight: 700,
+                                      fontSize: '0.75rem',
+                                      color: '#0f172a',
+                                      padding: '3px 6px',
+                                      borderRadius: '4px',
+                                      border: '1px solid #e2e8f0',
+                                      background: '#ffffff'
+                                    }}
+                                  />
+                                  {item.instructions ? (
+                                    <div style={{ fontSize: '0.66rem', color: '#0369a1', marginTop: '2px', fontStyle: 'italic' }}>{item.instructions}</div>
+                                  ) : null}
+                                </td>
+                                <td style={{ padding: '5px 6px', verticalAlign: 'top' }}>
+                                  <input
+                                    type="text"
+                                    list="rx-frequency-options"
+                                    value={item.frequency}
+                                    onChange={e => handleUpdatePrescribeItem(item.id, 'frequency', e.target.value)}
+                                    placeholder="BID, OD, TID..."
+                                    style={{
+                                      width: '100%',
+                                      fontSize: '0.72rem',
+                                      fontWeight: 600,
+                                      padding: '3px 6px',
+                                      borderRadius: '4px',
+                                      border: '1px solid #e2e8f0',
+                                      background: '#ffffff',
+                                      color: '#0f172a'
+                                    }}
+                                  />
+                                </td>
+                                <td style={{ padding: '5px 4px', verticalAlign: 'top', textAlign: 'center' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveFromPrescribeBasket(item.id)}
+                                    title="Remove"
+                                    style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '2px' }}
+                                  >
+                                    <X size={13} />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+
+                      {/* Footer with Dispenser & Doctor Signature */}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: '18px', paddingTop: '10px', borderTop: '1px solid #e2e8f0', gap: '10px' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                          <div style={{ fontSize: '0.63rem', color: '#94a3b8' }}>
+                            Please present this prescription slip to the clinic dispensary or licensed pharmacy.
+                          </div>
+                          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#1e293b' }}>
+                            Dispenser: ________________________
+                          </div>
+                        </div>
+                        <div style={{ textAlign: 'center', minWidth: '130px', flexShrink: 0 }}>
+                          <div style={{ borderBottom: '1.5px dashed #000', marginBottom: '4px', height: '20px' }}></div>
+                          <div style={{ fontSize: '0.7rem', fontWeight: 700 }}>{certDoctorName}</div>
+                          <div style={{ fontSize: '0.62rem', color: '#64748b' }}>Prescriber Signature &amp; Stamp</div>
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
                   {/* Basket Footer with Submit Button */}

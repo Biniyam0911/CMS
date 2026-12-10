@@ -385,11 +385,16 @@ public class PatientsController : ControllerBase
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
 
-        string finalMrn = dto.MRN ?? "";
+        string finalMrn = dto.MRN?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(finalMrn))
         {
             int nextId = await conn.ExecuteScalarAsync<int>("SELECT ISNULL(MAX(Id), 0) + 1 FROM Patients WHERE TenantId = @TenantId", new { TenantId = tenantId });
             finalMrn = $"HD-{nextId:D4}";
+        }
+        else if (finalMrn.Equals("AP-", StringComparison.OrdinalIgnoreCase))
+        {
+            int nextId = await conn.ExecuteScalarAsync<int>("SELECT ISNULL(MAX(Id), 0) + 1 FROM Patients WHERE TenantId = @TenantId", new { TenantId = tenantId });
+            finalMrn = $"AP-{nextId:D4}";
         }
 
         int userId = HttpContext.Items["UserId"] is int uid && uid > 0 ? uid : 1;
@@ -440,7 +445,8 @@ public class PatientsController : ControllerBase
         catch { }
 
         // Automated Welcome SMS on Patient Registration
-        if (!string.IsNullOrWhiteSpace(dto.PrimaryPhone))
+        if (!string.IsNullOrWhiteSpace(dto.PrimaryPhone) &&
+            await _smsService.IsAutomationTriggerEnabledAsync(tenantId, "PatientRegistration"))
         {
             try
             {

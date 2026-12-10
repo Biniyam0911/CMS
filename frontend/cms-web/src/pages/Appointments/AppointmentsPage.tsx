@@ -19,9 +19,11 @@ interface PatientOption {
 
 interface AppointmentItem {
   id: number;
+  appointmentNumber: string;
   patientId: number;
+  patientMrn: string;
   patientName: string;
-  doctorId: number;
+  doctorId: number | null;
   doctorName: string;
   slotDateTime: string;
   durationMinutes: number;
@@ -81,6 +83,7 @@ export default function AppointmentsPage() {
   const [regGender, setRegGender] = useState<string>('2');
   const [registeringPatient, setRegisteringPatient] = useState<boolean>(false);
   const [bookingDoctorId, setBookingDoctorId] = useState<string>('');
+  const [appointmentType, setAppointmentType] = useState<'Clinic' | 'Facial'>('Clinic');
   const [bookingDate, setBookingDate] = useState<string>(todayStr);
   const [bookingTime, setBookingTime] = useState<string>('09:00');
   const [bookingReason, setBookingReason] = useState<string>('');
@@ -142,10 +145,12 @@ export default function AppointmentsPage() {
       const data = await api.get<any[]>('/appointments', params);
       const list: AppointmentItem[] = (Array.isArray(data) ? data : []).map((a: any) => ({
         id: a.id ?? a.Id,
+        appointmentNumber: a.appointmentNumber ?? a.AppointmentNumber ?? `APT-${String(a.id ?? a.Id).padStart(4, '0')}`,
         patientId: a.patientId ?? a.PatientId,
+        patientMrn: a.patientMRN ?? a.PatientMRN ?? a.patientMrn ?? '',
         patientName: a.patientName ?? a.PatientName ?? `Patient #${a.patientId ?? a.PatientId}`,
-        doctorId: a.doctorId ?? a.DoctorId,
-        doctorName: a.doctorName ?? a.DoctorName ?? 'Attending Doctor',
+        doctorId: a.doctorId ?? a.DoctorId ?? null,
+        doctorName: a.doctorName ?? a.DoctorName ?? '',
         slotDateTime: a.slotDateTime ?? a.SlotDateTime,
         durationMinutes: a.durationMinutes ?? a.DurationMinutes ?? 30,
         statusId: a.statusId ?? a.StatusId ?? 1,
@@ -213,26 +218,29 @@ export default function AppointmentsPage() {
     setBookingDate(selectedDate);
     setBookingTime('09:00');
     setBookingReason('');
+    setAppointmentType('Clinic');
     if (selectedDoctor !== 'ALL') {
       setBookingDoctorId(selectedDoctor);
-    } else if (doctors.length > 0 && !bookingDoctorId) {
-      setBookingDoctorId(doctors[0].id);
+    } else {
+      setBookingDoctorId('');
     }
     setShowBookingModal(true);
   };
 
-  const registerAndSelectPatient = async (): Promise<PatientOption | null> => {
+  const registerAndSelectPatient = async (apptMode?: 'Clinic' | 'Facial'): Promise<PatientOption | null> => {
     if (!regFirstName.trim() || !regLastName.trim() || !regPhone.trim()) {
       setBookingError('First name, last name, and phone number are required to register a patient.');
       return null;
     }
+
+    const effectiveMode = apptMode || appointmentType;
 
     try {
       setRegisteringPatient(true);
       setBookingError('');
       const payload = {
         tenantId: 1,
-        mrn: '',
+        mrn: effectiveMode === 'Facial' ? 'AP-' : '',
         firstName: regFirstName.trim(),
         middleName: regMiddleName.trim() || null,
         lastName: regLastName.trim(),
@@ -331,15 +339,11 @@ export default function AppointmentsPage() {
     e.preventDefault();
     let patientToBook = selectedPatient;
     if (!patientToBook && registerMode) {
-      patientToBook = await registerAndSelectPatient();
+      patientToBook = await registerAndSelectPatient(appointmentType);
       if (!patientToBook) return;
     }
     if (!patientToBook) {
       setBookingError('Please select an existing patient or register a new patient.');
-      return;
-    }
-    if (!bookingDoctorId) {
-      setBookingError('Please select a doctor.');
       return;
     }
 
@@ -351,10 +355,11 @@ export default function AppointmentsPage() {
       await api.post('/appointments', {
         tenantId: 1,
         patientId: patientToBook.id,
-        doctorId: parseInt(bookingDoctorId, 10),
+        doctorId: bookingDoctorId ? parseInt(bookingDoctorId, 10) : null,
         slotDateTime: slotIso,
         durationMinutes: 30,
-        reasonForVisit: bookingReason.trim() || 'Consultation'
+        reasonForVisit: bookingReason.trim() || (appointmentType === 'Facial' ? 'Facial Treatment' : 'Consultation'),
+        appointmentType
       });
 
       setShowBookingModal(false);
@@ -376,6 +381,8 @@ export default function AppointmentsPage() {
     if (!q) return true;
     return (
       a.patientName.toLowerCase().includes(q) ||
+      a.patientMrn.toLowerCase().includes(q) ||
+      a.appointmentNumber.toLowerCase().includes(q) ||
       a.doctorName.toLowerCase().includes(q) ||
       (a.reasonForVisit || '').toLowerCase().includes(q)
     );
@@ -529,14 +536,16 @@ export default function AppointmentsPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span style={{ fontWeight: 700, fontFamily: 'monospace', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Clock size={13} color="#06b6d4" /> {formatTime(appt.slotDateTime)}
+                    <span style={{ fontSize: '0.75rem', color: '#0284c7' }}>• {appt.appointmentNumber}</span>
                   </span>
                   <span className={getStatusBadgeClass(appt.statusId, appt.statusName)}>{appt.statusName}</span>
                 </div>
-                <div style={{ fontWeight: 600, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ fontWeight: 600, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                   <User size={14} color="var(--text-muted)" /> {appt.patientName}
+                  {appt.patientMrn && <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: '#0369a1' }}>({appt.patientMrn})</span>}
                 </div>
                 <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  {appt.doctorName}{appt.reasonForVisit ? ` • ${appt.reasonForVisit}` : ''}
+                  Doctor / Employee: {appt.doctorName || 'Unassigned'}{appt.reasonForVisit ? ` • ${appt.reasonForVisit}` : ''}
                 </div>
                 {appt.statusId !== 4 && (
                   <div style={{ display: 'flex', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
@@ -575,9 +584,11 @@ export default function AppointmentsPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border-color)', textAlign: 'left', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  <th style={{ padding: '10px 12px' }}>Appointment No</th>
+                  <th style={{ padding: '10px 12px' }}>Card No</th>
                   <th style={{ padding: '10px 12px' }}>Time</th>
                   <th style={{ padding: '10px 12px' }}>Patient</th>
-                  <th style={{ padding: '10px 12px' }}>Doctor</th>
+                  <th style={{ padding: '10px 12px' }}>Doctor / Employee</th>
                   <th style={{ padding: '10px 12px' }}>Reason for Visit</th>
                   <th style={{ padding: '10px 12px' }}>Status</th>
                   <th style={{ padding: '10px 12px', textAlign: 'right' }}>Actions</th>
@@ -586,11 +597,17 @@ export default function AppointmentsPage() {
               <tbody>
                 {filteredAppointments.map(appt => (
                   <tr key={appt.id} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                    <td style={{ padding: '12px', fontFamily: 'monospace', fontWeight: 700, color: '#0284c7', whiteSpace: 'nowrap' }}>
+                      {appt.appointmentNumber}
+                    </td>
+                    <td style={{ padding: '12px', fontFamily: 'monospace', fontWeight: 600, color: '#0369a1', whiteSpace: 'nowrap' }}>
+                      {appt.patientMrn || '—'}
+                    </td>
                     <td style={{ padding: '12px', fontFamily: 'monospace', fontWeight: 600, whiteSpace: 'nowrap' }}>
                       {formatTime(appt.slotDateTime)}
                     </td>
                     <td style={{ padding: '12px', fontWeight: 600 }}>{appt.patientName}</td>
-                    <td style={{ padding: '12px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>{appt.doctorName}</td>
+                    <td style={{ padding: '12px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>{appt.doctorName || '—'}</td>
                     <td style={{ padding: '12px', fontSize: '0.88rem' }}>{appt.reasonForVisit || '—'}</td>
                     <td style={{ padding: '12px' }}>
                       <span className={getStatusBadgeClass(appt.statusId, appt.statusName)}>{appt.statusName}</span>
@@ -656,6 +673,37 @@ export default function AppointmentsPage() {
             )}
 
             <form onSubmit={handleBookSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {/* Appointment Type Buttons: Clinic vs Facial */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => setAppointmentType('Clinic')}
+                  className={appointmentType === 'Clinic' ? 'btn-primary' : 'btn-secondary'}
+                  style={{ padding: '9px 12px', fontSize: '0.82rem', fontWeight: 700, justifyContent: 'center' }}
+                >
+                  Register Clinic Appointment
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAppointmentType('Facial')}
+                  className={appointmentType === 'Facial' ? 'btn-primary' : 'btn-secondary'}
+                  style={{
+                    padding: '9px 12px',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    justifyContent: 'center',
+                    background: appointmentType === 'Facial' ? '#0284c7' : undefined
+                  }}
+                >
+                  Register Facial Appointment
+                </button>
+              </div>
+              {appointmentType === 'Facial' && (
+                <div style={{ padding: '7px 12px', borderRadius: '8px', background: 'rgba(2, 132, 199, 0.08)', border: '1px solid #bae6fd', fontSize: '0.78rem', color: '#0369a1', fontWeight: 600 }}>
+                  Facial Appointment Mode: New client card numbers will automatically start with <strong>AP-</strong> and Facial Appointment SMS will be sent.
+                </div>
+              )}
+
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                   <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
@@ -740,12 +788,12 @@ export default function AppointmentsPage() {
                     <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                       <button
                         type="button"
-                        onClick={registerAndSelectPatient}
+                        onClick={() => registerAndSelectPatient(appointmentType)}
                         className="btn-secondary"
                         disabled={registeringPatient}
                         style={{ padding: '5px 10px', fontSize: '0.78rem' }}
                       >
-                        {registeringPatient ? 'Registering...' : 'Register & Select Patient'}
+                        {registeringPatient ? 'Registering...' : `Register & Select (${appointmentType === 'Facial' ? 'AP- Card' : 'Clinic Card'})`}
                       </button>
                     </div>
                   </div>
@@ -805,9 +853,10 @@ export default function AppointmentsPage() {
 
               <div>
                 <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
-                  Attending Doctor *
+                  Attending Doctor (Optional)
                 </label>
-                <select value={bookingDoctorId} onChange={e => setBookingDoctorId(e.target.value)} required style={{ width: '100%' }}>
+                <select value={bookingDoctorId} onChange={e => setBookingDoctorId(e.target.value)} style={{ width: '100%' }}>
+                  <option value="">-- Blank / Unassigned --</option>
                   {doctors.map(d => (
                     <option key={d.id} value={d.id}>{d.name} ({d.spec})</option>
                   ))}
@@ -860,7 +909,7 @@ export default function AppointmentsPage() {
                   Cancel
                 </button>
                 <button type="submit" className="btn-primary" disabled={submitting}>
-                  {submitting ? 'Saving...' : 'Confirm Appointment'}
+                  {submitting ? 'Saving...' : (appointmentType === 'Facial' ? 'Confirm Facial Appointment' : 'Confirm Clinic Appointment')}
                 </button>
               </div>
             </form>

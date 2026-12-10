@@ -27,6 +27,49 @@ public class CosmeticsItemCreateDto
     public decimal SellingUnitPrice { get; set; }
     public decimal TotalPurchasePrice { get; set; }
     public decimal TotalSellingPrice { get; set; }
+    public bool IsOpening { get; set; } = false;
+    public bool PreserveStockAndPrice { get; set; } = false;
+    public string? ReferenceNo { get; set; }
+    public string? Notes { get; set; }
+}
+
+public class CosmeticsRestockDto
+{
+    public decimal Quantity { get; set; }
+    public decimal? PurchaseUnitPrice { get; set; }
+    public decimal? Margin { get; set; }
+    public decimal? SellingUnitPrice { get; set; }
+    public bool IsOpening { get; set; } = false;
+    public bool PreserveStockAndPrice { get; set; } = false;
+    public string? ReferenceNo { get; set; }
+    public string? Notes { get; set; }
+}
+
+public class CosmeticsResetStockPriceDto
+{
+    public int ItemId { get; set; }
+    public decimal Quantity { get; set; } = 0;
+    public decimal PurchaseUnitPrice { get; set; } = 0;
+    public decimal Margin { get; set; } = 1.0m;
+    public decimal SellingUnitPrice { get; set; } = 0;
+    public string? Notes { get; set; }
+}
+
+public class CosmeticsStockLedgerDto
+{
+    public int Id { get; set; }
+    public int ItemId { get; set; }
+    public string ItemCode { get; set; } = string.Empty;
+    public string ItemDescription { get; set; } = string.Empty;
+    public string TransactionType { get; set; } = string.Empty;
+    public string? ReferenceNo { get; set; }
+    public decimal QuantityChange { get; set; }
+    public decimal BalanceAfter { get; set; }
+    public decimal UnitCost { get; set; }
+    public decimal SellingUnitPrice { get; set; }
+    public string? Notes { get; set; }
+    public string CreatedByName { get; set; } = string.Empty;
+    public string CreatedAt { get; set; } = string.Empty;
 }
 
 public class CosmeticsSaleLineCreateDto
@@ -48,6 +91,7 @@ public class CosmeticsSaleCreateDto
     public bool IsPlc { get; set; }
     public bool IsOther { get; set; }
     public decimal TotalAmount { get; set; }
+    public string? PaymentStatus { get; set; }
     public List<CosmeticsSaleLineCreateDto> Items { get; set; } = new();
 }
 

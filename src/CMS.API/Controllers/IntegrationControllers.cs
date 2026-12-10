@@ -214,6 +214,86 @@ public class SmsController : ControllerBase
         return Ok(ApiResponse<string>.Ok("AfroMessage configuration saved."));
     }
 
+    [HttpGet("automation-settings")]
+    public async Task<IActionResult> GetAutomationSettings()
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        var cfg = await _smsService.GetAutomationSettingsAsync(tenantId);
+        return Ok(ApiResponse<object>.Ok(new
+        {
+            config = cfg,
+            templates = new[]
+            {
+                new
+                {
+                    key = "patientRegistrationEnabled",
+                    trigger = "PatientRegistration",
+                    title = "Patient Registration Welcome SMS",
+                    description = "Sent automatically when a new patient card is registered.",
+                    enabled = cfg.PatientRegistrationEnabled,
+                    messageTemplate =
+                        "Welcome to Huderma Dermatology & Aesthetic Clinic!\n" +
+                        "We are delighted to have you with us. Thank you for choosing Huderma for your dermatological and aesthetic care.\n" +
+                        "Your patient card has been successfully registered.\n" +
+                        "Your Patient Card Number: [CARD NUMBER]\n" +
+                        "Please keep this number for future visits and appointments.\n" +
+                        "We look forward to serving you!\n" +
+                        "Huderma – LOVE YOUR SKIN"
+                },
+                new
+                {
+                    key = "clinicAppointmentEnabled",
+                    trigger = "ClinicAppointment",
+                    title = "Clinic Appointment Scheduled SMS",
+                    description = "Sent automatically when a clinic appointment is held/scheduled.",
+                    enabled = cfg.ClinicAppointmentEnabled,
+                    messageTemplate =
+                        "Hello [PATIENT NAME],\n" +
+                        "Thank you for choosing Huderma Dermatology & Aesthetic Clinic.\n" +
+                        "Your clinic appointment has been successfully scheduled.\n" +
+                        "Appointment Details:\n" +
+                        "Patient Name: [PATIENT NAME]\n" +
+                        "Card Number: [CARD NUMBER]\n" +
+                        "Reason For Visit: [REASON FOR VISIT]\n" +
+                        "Date: [DATE]\n" +
+                        "Time: [TIME]\n" +
+                        "Doctor/Specialist: [DOCTOR NAME]\n" +
+                        "We look forward to welcoming you.\n" +
+                        "Thank you for trusting Huderma!"
+                },
+                new
+                {
+                    key = "facialAppointmentEnabled",
+                    trigger = "FacialAppointment",
+                    title = "Facial Appointment Scheduled SMS",
+                    description = "Sent automatically when a facial appointment (AP- card) is held/scheduled.",
+                    enabled = cfg.FacialAppointmentEnabled,
+                    messageTemplate =
+                        "Hello [CLIENT NAME],\n" +
+                        "Thank you for choosing Huderma Aesthetic & Facial Care!\n" +
+                        "Your facial appointment has been successfully scheduled.\n" +
+                        "Facial Appointment Details:\n" +
+                        "Client Name: [CLIENT NAME]\n" +
+                        "Card Number: AP-[XXXX]\n" +
+                        "Treatment / Service: [REASON FOR VISIT]\n" +
+                        "Date: [DATE]\n" +
+                        "Time: [TIME]\n" +
+                        "Specialist: [DOCTOR NAME]\n" +
+                        "We look forward to pampering you at Huderma!\n" +
+                        "Huderma – LOVE YOUR SKIN"
+                }
+            }
+        }));
+    }
+
+    [HttpPut("automation-settings")]
+    public async Task<IActionResult> SaveAutomationSettings([FromBody] CMS.Application.Notifications.SmsAutomationSettingsDto dto)
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        await _smsService.SaveAutomationSettingsAsync(tenantId, dto);
+        return Ok(ApiResponse<CMS.Application.Notifications.SmsAutomationSettingsDto>.Ok(dto));
+    }
+
     [HttpPost("send")]
     public async Task<IActionResult> SendSms([FromBody] SendSmsRequestDto dto)
     {

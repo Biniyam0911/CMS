@@ -18,18 +18,57 @@ public class AppointmentService
     public async Task<int> CreateAppointmentAsync(CreateAppointmentDto dto)
     {
         using var conn = _dbFactory.CreateConnection();
-        var p = new DynamicParameters();
-        p.Add("@TenantId", dto.TenantId);
-        p.Add("@PatientId", dto.PatientId);
-        p.Add("@DoctorId", dto.DoctorId);
-        p.Add("@SlotDateTime", dto.SlotDateTime);
-        p.Add("@DurationMin", dto.DurationMinutes);
-        p.Add("@Reason", dto.ReasonForVisit);
-        p.Add("@BookedBy", 1);
-        p.Add("@NewId", dbType: System.Data.DbType.Int32, direction: System.Data.ParameterDirection.Output);
+        // Ensure DoctorId is nullable & AppointmentType column exists (non-destructive DDL)
+        await conn.ExecuteAsync(@"
+            IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Appointments') AND name = 'DoctorId' AND is_nullable = 0)
+                ALTER TABLE dbo.Appointments ALTER COLUMN DoctorId INT NULL;
+            IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Appointments') AND name = 'AppointmentType')
+                ALTER TABLE dbo.Appointments ADD AppointmentType NVARCHAR(32) NULL;");
 
-        await conn.ExecuteAsync("sp_CreateAppointment", p, commandType: System.Data.CommandType.StoredProcedure);
-        int newId = p.Get<int>("@NewId");
+        string apptType = string.Equals(dto.AppointmentType, "Facial", StringComparison.OrdinalIgnoreCase) ? "Facial" : "Clinic";
+        int newId;
+
+        if (dto.DoctorId.HasValue && dto.DoctorId.Value > 0)
+        {
+            var p = new DynamicParameters();
+            p.Add("@TenantId", dto.TenantId);
+            p.Add("@PatientId", dto.PatientId);
+            p.Add("@DoctorId", dto.DoctorId.Value);
+            p.Add("@SlotDateTime", dto.SlotDateTime);
+            p.Add("@DurationMin", dto.DurationMinutes);
+            p.Add("@Reason", dto.ReasonForVisit);
+            p.Add("@BookedBy", 1);
+            p.Add("@NewId", dbType: System.Data.DbType.Int32, direction: System.Data.ParameterDirection.Output);
+
+            await conn.ExecuteAsync("sp_CreateAppointment", p, commandType: System.Data.CommandType.StoredProcedure);
+            newId = p.Get<int>("@NewId");
+
+            await conn.ExecuteAsync(
+                "UPDATE dbo.Appointments SET AppointmentType = @AppointmentType WHERE Id = @Id",
+                new { AppointmentType = apptType, Id = newId });
+        }
+        else
+        {
+            newId = await conn.ExecuteScalarAsync<int>(@"
+                INSERT INTO dbo.Appointments (
+                    TenantId, PatientId, DoctorId, SlotDateTime, DurationMinutes,
+                    StatusId, ReasonForVisit, AppointmentType, BookedBy, CreatedAt
+                )
+                OUTPUT INSERTED.Id
+                VALUES (
+                    @TenantId, @PatientId, NULL, @SlotDateTime, @DurationMinutes,
+                    1, @ReasonForVisit, @AppointmentType, 1, GETDATE()
+                );",
+                new
+                {
+                    dto.TenantId,
+                    dto.PatientId,
+                    dto.SlotDateTime,
+                    dto.DurationMinutes,
+                    dto.ReasonForVisit,
+                    AppointmentType = apptType
+                });
+        }
 
         await _cache.RemoveByPrefixAsync($"tenant:{dto.TenantId}:appointments");
         return newId;
@@ -68,8 +107,8 @@ public class AppointmentService
         var whereClause = @"
             FROM Appointments a WITH (NOLOCK)
             JOIN Patients p WITH (NOLOCK) ON p.Id = a.PatientId
-            JOIN Doctors d WITH (NOLOCK) ON d.Id = a.DoctorId
-            JOIN Staff s WITH (NOLOCK) ON s.Id = d.StaffId
+            LEFT JOIN Doctors d WITH (NOLOCK) ON d.Id = a.DoctorId
+            LEFT JOIN Staff s WITH (NOLOCK) ON s.Id = d.StaffId
             JOIN AppointmentStatuses st WITH (NOLOCK) ON st.Id = a.StatusId
             WHERE a.TenantId = @TenantId
               AND (@DoctorId IS NULL OR a.DoctorId = @DoctorId)
@@ -77,8 +116,12 @@ public class AppointmentService
 
         var countSql = "SELECT COUNT(*) " + whereClause;
         var dataSql = @"
-            SELECT a.Id, a.PatientId, p.FirstName + ' ' + p.LastName AS PatientName,
-                   a.DoctorId, s.FirstName + ' ' + s.LastName AS DoctorName,
+            SELECT a.Id,
+                   'APT-' + RIGHT('0000' + CAST(a.Id AS VARCHAR(10)), 4) AS AppointmentNumber,
+                   a.PatientId,
+                   ISNULL(p.MRN, '') AS PatientMRN,
+                   p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName AS PatientName,
+                   a.DoctorId, ISNULL(s.FirstName + ' ' + s.LastName, '') AS DoctorName,
                    a.SlotDateTime, a.DurationMinutes, a.StatusId, st.Name AS StatusName,
                    a.ReasonForVisit, a.Notes " + whereClause + @"
             ORDER BY a.SlotDateTime DESC

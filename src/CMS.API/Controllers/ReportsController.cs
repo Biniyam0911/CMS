@@ -858,43 +858,77 @@ public class ReportsController : ControllerBase
         [FromQuery] DateTime? dateFrom = null,
         [FromQuery] DateTime? dateTo = null,
         [FromQuery] string? search = null,
-        [FromQuery] int? doctorId = null)
+        [FromQuery] int? doctorId = null,
+        [FromQuery] string? paymentStatus = "ALL")
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
 
         var sql = @"
-            SELECT 
-                Id,
-                RegistrationNumber,
-                FORMAT(RegistrationDate, 'yyyy-MM-dd') AS RegistrationDate,
-                FullName AS ClientName,
-                Mobile,
-                Age,
-                Gender,
-                ProcedureType,
-                Quantity,
-                UnitPrice,
-                Discount,
-                TotalPrice,
-                DoctorName,
-                'PLC' AS TransactionCategory,
-                Status,
-                Notes
-            FROM dbo.FacialRegistrations WITH (NOLOCK)
-            WHERE TenantId = @TenantId
-              AND IsPlc = 1
-              AND (@DoctorId IS NULL OR DoctorId = @DoctorId)
-              AND (@DateFrom IS NULL OR RegistrationDate >= CAST(@DateFrom AS DATE))
-              AND (@DateTo IS NULL OR RegistrationDate <= CAST(@DateTo AS DATE))
-              AND (
-                  @Search IS NULL
-                  OR FullName LIKE '%' + @Search + '%'
-                  OR Mobile LIKE '%' + @Search + '%'
-                  OR ProcedureType LIKE '%' + @Search + '%'
-                  OR RegistrationNumber LIKE '%' + @Search + '%'
-                  OR DoctorName LIKE '%' + @Search + '%'
-              )
+            WITH FacialRows AS (
+                SELECT 
+                    fr.Id,
+                    fr.RegistrationNumber,
+                    FORMAT(fr.RegistrationDate, 'yyyy-MM-dd') AS RegistrationDate,
+                    fr.FullName AS ClientName,
+                    fr.Mobile,
+                    fr.Age,
+                    fr.Gender,
+                    fr.ProcedureType,
+                    fr.Quantity,
+                    fr.UnitPrice,
+                    fr.Discount,
+                    fr.TotalPrice,
+                    fr.DoctorName,
+                    'PLC' AS TransactionCategory,
+                    CASE
+                        WHEN fr.Status = 'Waived' THEN 'Waived'
+                        WHEN inv.Id IS NOT NULL AND (
+                            inv.TotalAmount = 0 OR EXISTS (
+                                SELECT 1 FROM Payments pm WITH (NOLOCK)
+                                WHERE pm.InvoiceId = inv.Id
+                                  AND (pm.PaymentMethod = 4 OR pm.Reference LIKE '%Waiv%' OR pm.Reference LIKE '%Free%')
+                            )
+                        ) THEN 'Waived'
+                        WHEN inv.Id IS NOT NULL AND (inv.StatusId = 4 OR inv.PaidAmount >= inv.TotalAmount) THEN 'Paid'
+                        WHEN inv.Id IS NOT NULL THEN 'Pending'
+                        WHEN fr.Status IN ('Paid', 'Completed') THEN 'Paid'
+                        ELSE 'Pending'
+                    END AS PaymentStatus,
+                    fr.Notes
+                FROM dbo.FacialRegistrations fr WITH (NOLOCK)
+                OUTER APPLY (
+                    SELECT TOP 1 i.Id, i.StatusId, i.TotalAmount, i.PaidAmount
+                    FROM dbo.Invoices i WITH (NOLOCK)
+                    INNER JOIN dbo.InvoiceItems ii WITH (NOLOCK) ON ii.InvoiceId = i.Id
+                    WHERE i.TenantId = fr.TenantId
+                      AND i.StatusId <> 5
+                      AND CAST(COALESCE(i.IssueDate, i.CreatedAt) AS DATE) = fr.RegistrationDate
+                      AND ii.Description LIKE fr.ProcedureType + '%'
+                    ORDER BY i.Id DESC
+                ) inv
+                WHERE fr.TenantId = @TenantId
+                  AND fr.IsPlc = 1
+                  AND (@DoctorId IS NULL OR fr.DoctorId = @DoctorId)
+                  AND (@DateFrom IS NULL OR fr.RegistrationDate >= CAST(@DateFrom AS DATE))
+                  AND (@DateTo IS NULL OR fr.RegistrationDate <= CAST(@DateTo AS DATE))
+                  AND (
+                      @Search IS NULL
+                      OR fr.FullName LIKE '%' + @Search + '%'
+                      OR fr.Mobile LIKE '%' + @Search + '%'
+                      OR fr.ProcedureType LIKE '%' + @Search + '%'
+                      OR fr.RegistrationNumber LIKE '%' + @Search + '%'
+                      OR fr.DoctorName LIKE '%' + @Search + '%'
+                  )
+            )
+            SELECT *, PaymentStatus AS Status
+            FROM FacialRows
+            WHERE (
+                @PaymentStatus = 'ALL'
+                OR (@PaymentStatus = 'PAID' AND PaymentStatus = 'Paid')
+                OR (@PaymentStatus = 'PENDING' AND PaymentStatus = 'Pending')
+                OR (@PaymentStatus = 'WAIVED' AND PaymentStatus = 'Waived')
+            )
             ORDER BY RegistrationDate DESC, Id DESC";
 
         var rows = await conn.QueryAsync<dynamic>(sql, new
@@ -903,7 +937,8 @@ public class ReportsController : ControllerBase
             DateFrom = dateFrom?.Date,
             DateTo = dateTo?.Date,
             Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
-            DoctorId = doctorId
+            DoctorId = doctorId,
+            PaymentStatus = string.IsNullOrWhiteSpace(paymentStatus) ? "ALL" : paymentStatus.Trim().ToUpperInvariant()
         });
 
         return Ok(ApiResponse<object>.Ok(rows));
@@ -914,43 +949,77 @@ public class ReportsController : ControllerBase
         [FromQuery] DateTime? dateFrom = null,
         [FromQuery] DateTime? dateTo = null,
         [FromQuery] string? search = null,
-        [FromQuery] int? doctorId = null)
+        [FromQuery] int? doctorId = null,
+        [FromQuery] string? paymentStatus = "ALL")
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
 
         var sql = @"
-            SELECT 
-                Id,
-                RegistrationNumber,
-                FORMAT(RegistrationDate, 'yyyy-MM-dd') AS RegistrationDate,
-                FullName AS ClientName,
-                Mobile,
-                Age,
-                Gender,
-                ProcedureType,
-                Quantity,
-                UnitPrice,
-                Discount,
-                TotalPrice,
-                DoctorName,
-                'Other' AS TransactionCategory,
-                Status,
-                Notes
-            FROM dbo.FacialRegistrations WITH (NOLOCK)
-            WHERE TenantId = @TenantId
-              AND IsOther = 1
-              AND (@DoctorId IS NULL OR DoctorId = @DoctorId)
-              AND (@DateFrom IS NULL OR RegistrationDate >= CAST(@DateFrom AS DATE))
-              AND (@DateTo IS NULL OR RegistrationDate <= CAST(@DateTo AS DATE))
-              AND (
-                  @Search IS NULL
-                  OR FullName LIKE '%' + @Search + '%'
-                  OR Mobile LIKE '%' + @Search + '%'
-                  OR ProcedureType LIKE '%' + @Search + '%'
-                  OR RegistrationNumber LIKE '%' + @Search + '%'
-                  OR DoctorName LIKE '%' + @Search + '%'
-              )
+            WITH FacialRows AS (
+                SELECT 
+                    fr.Id,
+                    fr.RegistrationNumber,
+                    FORMAT(fr.RegistrationDate, 'yyyy-MM-dd') AS RegistrationDate,
+                    fr.FullName AS ClientName,
+                    fr.Mobile,
+                    fr.Age,
+                    fr.Gender,
+                    fr.ProcedureType,
+                    fr.Quantity,
+                    fr.UnitPrice,
+                    fr.Discount,
+                    fr.TotalPrice,
+                    fr.DoctorName,
+                    'Other' AS TransactionCategory,
+                    CASE
+                        WHEN fr.Status = 'Waived' THEN 'Waived'
+                        WHEN inv.Id IS NOT NULL AND (
+                            inv.TotalAmount = 0 OR EXISTS (
+                                SELECT 1 FROM Payments pm WITH (NOLOCK)
+                                WHERE pm.InvoiceId = inv.Id
+                                  AND (pm.PaymentMethod = 4 OR pm.Reference LIKE '%Waiv%' OR pm.Reference LIKE '%Free%')
+                            )
+                        ) THEN 'Waived'
+                        WHEN inv.Id IS NOT NULL AND (inv.StatusId = 4 OR inv.PaidAmount >= inv.TotalAmount) THEN 'Paid'
+                        WHEN inv.Id IS NOT NULL THEN 'Pending'
+                        WHEN fr.Status IN ('Paid', 'Completed') THEN 'Paid'
+                        ELSE 'Pending'
+                    END AS PaymentStatus,
+                    fr.Notes
+                FROM dbo.FacialRegistrations fr WITH (NOLOCK)
+                OUTER APPLY (
+                    SELECT TOP 1 i.Id, i.StatusId, i.TotalAmount, i.PaidAmount
+                    FROM dbo.Invoices i WITH (NOLOCK)
+                    INNER JOIN dbo.InvoiceItems ii WITH (NOLOCK) ON ii.InvoiceId = i.Id
+                    WHERE i.TenantId = fr.TenantId
+                      AND i.StatusId <> 5
+                      AND CAST(COALESCE(i.IssueDate, i.CreatedAt) AS DATE) = fr.RegistrationDate
+                      AND ii.Description LIKE fr.ProcedureType + '%'
+                    ORDER BY i.Id DESC
+                ) inv
+                WHERE fr.TenantId = @TenantId
+                  AND fr.IsOther = 1
+                  AND (@DoctorId IS NULL OR fr.DoctorId = @DoctorId)
+                  AND (@DateFrom IS NULL OR fr.RegistrationDate >= CAST(@DateFrom AS DATE))
+                  AND (@DateTo IS NULL OR fr.RegistrationDate <= CAST(@DateTo AS DATE))
+                  AND (
+                      @Search IS NULL
+                      OR fr.FullName LIKE '%' + @Search + '%'
+                      OR fr.Mobile LIKE '%' + @Search + '%'
+                      OR fr.ProcedureType LIKE '%' + @Search + '%'
+                      OR fr.RegistrationNumber LIKE '%' + @Search + '%'
+                      OR fr.DoctorName LIKE '%' + @Search + '%'
+                  )
+            )
+            SELECT *, PaymentStatus AS Status
+            FROM FacialRows
+            WHERE (
+                @PaymentStatus = 'ALL'
+                OR (@PaymentStatus = 'PAID' AND PaymentStatus = 'Paid')
+                OR (@PaymentStatus = 'PENDING' AND PaymentStatus = 'Pending')
+                OR (@PaymentStatus = 'WAIVED' AND PaymentStatus = 'Waived')
+            )
             ORDER BY RegistrationDate DESC, Id DESC";
 
         var rows = await conn.QueryAsync<dynamic>(sql, new
@@ -959,7 +1028,8 @@ public class ReportsController : ControllerBase
             DateFrom = dateFrom?.Date,
             DateTo = dateTo?.Date,
             Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
-            DoctorId = doctorId
+            DoctorId = doctorId,
+            PaymentStatus = string.IsNullOrWhiteSpace(paymentStatus) ? "ALL" : paymentStatus.Trim().ToUpperInvariant()
         });
 
         return Ok(ApiResponse<object>.Ok(rows));
@@ -970,45 +1040,61 @@ public class ReportsController : ControllerBase
         [FromQuery] DateTime? dateFrom = null,
         [FromQuery] DateTime? dateTo = null,
         [FromQuery] string? search = null,
-        [FromQuery] bool? isPlc = null)
+        [FromQuery] bool? isPlc = null,
+        [FromQuery] string? paymentStatus = "ALL")
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
 
         var sql = @"
-            SELECT 
-                cs.Id,
-                cs.InvoiceNumber,
-                FORMAT(cs.SaleDate, 'yyyy-MM-dd') AS SaleDate,
-                CONVERT(VARCHAR(8), cs.SaleTime, 108) AS SaleTime,
-                ISNULL(NULLIF(cs.FullName, ''), 'Walk-in Client') AS ClientName,
-                ISNULL(cs.MobileNo, '-') AS Mobile,
-                CASE WHEN cs.IsPlc = 1 THEN 'PLC' ELSE 'Standard' END AS TransactionCategory,
-                cs.IsPlc,
-                csi.ItemCode,
-                csi.ItemDescription,
-                csi.Quantity,
-                csi.UnitPrice,
-                csi.TotalPrice,
-                csi.PurchaseUnitPrice,
-                (csi.TotalPrice - (csi.PurchaseUnitPrice * csi.Quantity)) AS Profit,
-                ISNULL(cs.CreatedByName, 'Cashier') AS Cashier,
-                cs.PaymentStatus AS Status
-            FROM dbo.CosmeticsSales cs WITH (NOLOCK)
-            INNER JOIN dbo.CosmeticsSaleItems csi WITH (NOLOCK) ON cs.Id = csi.SaleId
-            WHERE cs.TenantId = @TenantId
-              AND (@DateFrom IS NULL OR cs.SaleDate >= CAST(@DateFrom AS DATE))
-              AND (@DateTo IS NULL OR cs.SaleDate <= CAST(@DateTo AS DATE))
-              AND (@IsPlc IS NULL OR cs.IsPlc = @IsPlc)
-              AND (
-                  @Search IS NULL
-                  OR cs.InvoiceNumber LIKE '%' + @Search + '%'
-                  OR cs.FullName LIKE '%' + @Search + '%'
-                  OR cs.MobileNo LIKE '%' + @Search + '%'
-                  OR csi.ItemCode LIKE '%' + @Search + '%'
-                  OR csi.ItemDescription LIKE '%' + @Search + '%'
-              )
-            ORDER BY cs.SaleDate DESC, cs.Id DESC, csi.Id ASC";
+            WITH CosmeticsRows AS (
+                SELECT 
+                    cs.Id,
+                    csi.Id AS LineId,
+                    cs.InvoiceNumber,
+                    FORMAT(cs.SaleDate, 'yyyy-MM-dd') AS SaleDate,
+                    CONVERT(VARCHAR(8), cs.SaleTime, 108) AS SaleTime,
+                    ISNULL(NULLIF(cs.FullName, ''), 'Walk-in Client') AS ClientName,
+                    ISNULL(cs.MobileNo, '-') AS Mobile,
+                    CASE WHEN cs.IsPlc = 1 THEN 'PLC' ELSE 'Other' END AS TransactionCategory,
+                    cs.IsPlc,
+                    csi.ItemCode,
+                    csi.ItemDescription,
+                    csi.Quantity,
+                    csi.UnitPrice,
+                    csi.TotalPrice,
+                    csi.PurchaseUnitPrice,
+                    (csi.TotalPrice - (csi.PurchaseUnitPrice * csi.Quantity)) AS Profit,
+                    ISNULL(cs.CreatedByName, 'Cashier') AS Cashier,
+                    CASE
+                        WHEN cs.PaymentStatus = 'Waived' THEN 'Waived'
+                        WHEN cs.PaymentStatus = 'Pending' THEN 'Pending'
+                        ELSE 'Paid'
+                    END AS PaymentStatus
+                FROM dbo.CosmeticsSales cs WITH (NOLOCK)
+                INNER JOIN dbo.CosmeticsSaleItems csi WITH (NOLOCK) ON cs.Id = csi.SaleId
+                WHERE cs.TenantId = @TenantId
+                  AND (@DateFrom IS NULL OR cs.SaleDate >= CAST(@DateFrom AS DATE))
+                  AND (@DateTo IS NULL OR cs.SaleDate <= CAST(@DateTo AS DATE))
+                  AND (@IsPlc IS NULL OR cs.IsPlc = @IsPlc)
+                  AND (
+                      @Search IS NULL
+                      OR cs.InvoiceNumber LIKE '%' + @Search + '%'
+                      OR cs.FullName LIKE '%' + @Search + '%'
+                      OR cs.MobileNo LIKE '%' + @Search + '%'
+                      OR csi.ItemCode LIKE '%' + @Search + '%'
+                      OR csi.ItemDescription LIKE '%' + @Search + '%'
+                  )
+            )
+            SELECT *, PaymentStatus AS Status
+            FROM CosmeticsRows
+            WHERE (
+                @PaymentStatus = 'ALL'
+                OR (@PaymentStatus = 'PAID' AND PaymentStatus = 'Paid')
+                OR (@PaymentStatus = 'PENDING' AND PaymentStatus = 'Pending')
+                OR (@PaymentStatus = 'WAIVED' AND PaymentStatus = 'Waived')
+            )
+            ORDER BY SaleDate DESC, Id DESC, LineId ASC";
 
         var rows = await conn.QueryAsync<dynamic>(sql, new
         {
@@ -1016,7 +1102,8 @@ public class ReportsController : ControllerBase
             DateFrom = dateFrom?.Date,
             DateTo = dateTo?.Date,
             IsPlc = isPlc,
-            Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim()
+            Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
+            PaymentStatus = string.IsNullOrWhiteSpace(paymentStatus) ? "ALL" : paymentStatus.Trim().ToUpperInvariant()
         });
 
         return Ok(ApiResponse<object>.Ok(rows));
@@ -1026,58 +1113,137 @@ public class ReportsController : ControllerBase
     public async Task<IActionResult> GetLaboratorySalesReport(
         [FromQuery] DateTime? dateFrom = null,
         [FromQuery] DateTime? dateTo = null,
-        [FromQuery] string? receptionist = null)
+        [FromQuery] string? receptionist = null,
+        [FromQuery] string? paymentStatus = "ALL")
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
         var sql = @"
-            SELECT
-                i.InvoiceNumber AS InvoiceNo,
-                ISNULL(p.MRN, '') AS MRN,
-                ISNULL(p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName, 'Patient') AS PatientName,
-                ii.Description AS TestName,
-                ISNULL(ii.Quantity, 1) AS Quantity,
-                ISNULL(ii.UnitPrice, 0) AS UnitPrice,
-                ISNULL(ii.Total, 0) AS TotalPrice,
-                FORMAT(CAST(i.IssueDate AS DATE), 'yyyy-MM-dd') AS IssueDate,
-                FORMAT(i.IssueDate, 'HH:mm') AS IssueTime,
-                ISNULL(u.FirstName + ' ' + u.LastName, ISNULL(u.Username, 'Reception Staff')) AS Receptionist,
-                ISNULL(NULLIF(doc.Title, '') + ' ', 'Dr. ') + doc.FirstName + ' ' + doc.LastName AS DoctorName,
-                CASE i.StatusId
-                    WHEN 1 THEN 'Draft'
-                    WHEN 2 THEN 'Issued'
-                    WHEN 3 THEN 'PartiallyPaid'
-                    WHEN 4 THEN 'Paid'
-                    WHEN 5 THEN 'Void'
-                    ELSE ISNULL(st.Name, 'Paid') END AS Status
-            FROM InvoiceItems ii WITH (NOLOCK)
-            JOIN Invoices i WITH (NOLOCK) ON i.Id = ii.InvoiceId
-            LEFT JOIN Services s2 WITH (NOLOCK) ON s2.Name = ii.Description
-            LEFT JOIN Patients p WITH (NOLOCK) ON p.Id = i.PatientId
-            LEFT JOIN InvoiceStatuses st WITH (NOLOCK) ON st.Id = i.StatusId
-            LEFT JOIN Users u WITH (NOLOCK) ON u.Id = i.CreatedBy
-            LEFT JOIN Doctors d WITH (NOLOCK) ON d.Id = i.DoctorId
-            LEFT JOIN Staff doc WITH (NOLOCK) ON doc.Id = d.StaffId
-            WHERE i.TenantId = @TenantId
-              AND (ii.ItemType = 2 OR s2.Category = 'Laboratory')
-              AND i.TotalAmount > 0
-              AND i.StatusId <> 5
-              AND NOT EXISTS (
-                  SELECT 1 FROM Payments pm WITH (NOLOCK)
-                  WHERE pm.InvoiceId = i.Id
-                    AND (pm.PaymentMethod = 4 OR pm.Reference LIKE '%Waiv%' OR pm.Reference LIKE '%Free%')
-              )
-              AND (@DateFrom IS NULL OR CAST(i.IssueDate AS DATE) >= @DateFrom)
-              AND (@DateTo IS NULL OR CAST(i.IssueDate AS DATE) <= @DateTo)
-              AND (@Receptionist IS NULL OR @Receptionist = 'ALL' OR u.Username = @Receptionist OR ISNULL(u.FirstName + ' ' + u.LastName, '') = @Receptionist)
-            ORDER BY i.IssueDate DESC, i.Id DESC, ii.Id ASC";
+            WITH LabSalesRows AS (
+                SELECT
+                    i.Id AS InvoiceId,
+                    ii.Id AS ItemId,
+                    i.InvoiceNumber AS InvoiceNo,
+                    ISNULL(p.MRN, '') AS MRN,
+                    ISNULL(p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName, 'Patient') AS PatientName,
+                    ii.Description AS TestName,
+                    ISNULL(ii.Quantity, 1) AS Quantity,
+                    ISNULL(ii.UnitPrice, 0) AS UnitPrice,
+                    ISNULL(ii.Total, 0) AS TotalPrice,
+                    i.IssueDate AS RawIssueDate,
+                    FORMAT(CAST(i.IssueDate AS DATE), 'yyyy-MM-dd') AS IssueDate,
+                    FORMAT(i.IssueDate, 'HH:mm') AS IssueTime,
+                    ISNULL(u.FirstName + ' ' + u.LastName, ISNULL(u.Username, 'Reception Staff')) AS Receptionist,
+                    ISNULL(NULLIF(doc.Title, '') + ' ', 'Dr. ') + doc.FirstName + ' ' + doc.LastName AS DoctorName,
+                    CASE
+                        WHEN i.TotalAmount = 0 OR EXISTS (
+                            SELECT 1 FROM Payments pm WITH (NOLOCK)
+                            WHERE pm.InvoiceId = i.Id
+                              AND (pm.PaymentMethod = 4 OR pm.Reference LIKE '%Waiv%' OR pm.Reference LIKE '%Free%')
+                        ) THEN 'Waived'
+                        WHEN i.StatusId = 4 OR i.PaidAmount >= i.TotalAmount THEN 'Paid'
+                        ELSE 'Pending'
+                    END AS PaymentStatus
+                FROM InvoiceItems ii WITH (NOLOCK)
+                JOIN Invoices i WITH (NOLOCK) ON i.Id = ii.InvoiceId
+                LEFT JOIN Services s2 WITH (NOLOCK) ON s2.Name = ii.Description
+                LEFT JOIN Patients p WITH (NOLOCK) ON p.Id = i.PatientId
+                LEFT JOIN Users u WITH (NOLOCK) ON u.Id = i.CreatedBy
+                LEFT JOIN Doctors d WITH (NOLOCK) ON d.Id = i.DoctorId
+                LEFT JOIN Staff doc WITH (NOLOCK) ON doc.Id = d.StaffId
+                WHERE i.TenantId = @TenantId
+                  AND (ii.ItemType = 2 OR s2.Category = 'Laboratory')
+                  AND i.TotalAmount > 0
+                  AND i.StatusId <> 5
+                  AND (@DateFrom IS NULL OR CAST(i.IssueDate AS DATE) >= @DateFrom)
+                  AND (@DateTo IS NULL OR CAST(i.IssueDate AS DATE) <= @DateTo)
+                  AND (@Receptionist IS NULL OR @Receptionist = 'ALL' OR u.Username = @Receptionist OR ISNULL(u.FirstName + ' ' + u.LastName, '') = @Receptionist)
+            )
+            SELECT *, PaymentStatus AS Status
+            FROM LabSalesRows
+            WHERE (
+                @PaymentStatus = 'ALL'
+                OR (@PaymentStatus = 'PAID' AND PaymentStatus = 'Paid')
+                OR (@PaymentStatus = 'PENDING' AND PaymentStatus = 'Pending')
+                OR (@PaymentStatus = 'WAIVED' AND PaymentStatus = 'Waived')
+            )
+            ORDER BY RawIssueDate DESC, InvoiceId DESC, ItemId ASC";
 
         var rows = await conn.QueryAsync<dynamic>(sql, new
         {
             TenantId = tenantId,
             DateFrom = dateFrom?.Date,
             DateTo = dateTo?.Date,
-            Receptionist = string.IsNullOrWhiteSpace(receptionist) || receptionist == "ALL" ? null : receptionist
+            Receptionist = string.IsNullOrWhiteSpace(receptionist) || receptionist == "ALL" ? null : receptionist,
+            PaymentStatus = string.IsNullOrWhiteSpace(paymentStatus) ? "ALL" : paymentStatus.Trim().ToUpperInvariant()
+        });
+
+        return Ok(ApiResponse<object>.Ok(rows));
+    }
+
+    [HttpGet("laboratory-test-sales")]
+    public async Task<IActionResult> GetLaboratoryTestSalesReport(
+        [FromQuery] DateTime? dateFrom = null,
+        [FromQuery] DateTime? dateTo = null,
+        [FromQuery] string? paymentStatus = "ALL",
+        [FromQuery] string? search = null)
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        using var conn = _dbFactory.CreateConnection();
+        var sql = @"
+            WITH LabTestLines AS (
+                SELECT
+                    ii.Description AS TestName,
+                    ISNULL(ii.Quantity, 1) AS Quantity,
+                    ISNULL(ii.UnitPrice, 0) AS UnitPrice,
+                    ISNULL(ii.Total, 0) AS TotalPrice,
+                    i.PatientId,
+                    CASE
+                        WHEN i.TotalAmount = 0 OR EXISTS (
+                            SELECT 1 FROM Payments pm WITH (NOLOCK)
+                            WHERE pm.InvoiceId = i.Id
+                              AND (pm.PaymentMethod = 4 OR pm.Reference LIKE '%Waiv%' OR pm.Reference LIKE '%Free%')
+                        ) THEN 'Waived'
+                        WHEN i.StatusId = 4 OR i.PaidAmount >= i.TotalAmount THEN 'Paid'
+                        ELSE 'Pending'
+                    END AS PaymentStatus
+                FROM InvoiceItems ii WITH (NOLOCK)
+                JOIN Invoices i WITH (NOLOCK) ON i.Id = ii.InvoiceId
+                LEFT JOIN Services s2 WITH (NOLOCK) ON s2.Name = ii.Description
+                WHERE i.TenantId = @TenantId
+                  AND (ii.ItemType = 2 OR s2.Category = 'Laboratory')
+                  AND i.TotalAmount > 0
+                  AND i.StatusId <> 5
+                  AND (@DateFrom IS NULL OR CAST(i.IssueDate AS DATE) >= @DateFrom)
+                  AND (@DateTo IS NULL OR CAST(i.IssueDate AS DATE) <= @DateTo)
+                  AND (@Search IS NULL OR ii.Description LIKE '%' + @Search + '%')
+            )
+            SELECT
+                TestName,
+                SUM(Quantity) AS TestCount,
+                COUNT(1) AS OrderCount,
+                COUNT(DISTINCT PatientId) AS PatientCount,
+                MAX(UnitPrice) AS UnitPrice,
+                SUM(TotalPrice) AS TotalRevenue,
+                PaymentStatus,
+                PaymentStatus AS Status
+            FROM LabTestLines
+            WHERE (
+                @PaymentStatus = 'ALL'
+                OR (@PaymentStatus = 'PAID' AND PaymentStatus = 'Paid')
+                OR (@PaymentStatus = 'PENDING' AND PaymentStatus = 'Pending')
+                OR (@PaymentStatus = 'WAIVED' AND PaymentStatus = 'Waived')
+            )
+            GROUP BY TestName, PaymentStatus
+            ORDER BY TestCount DESC, TotalRevenue DESC, TestName ASC";
+
+        var rows = await conn.QueryAsync<dynamic>(sql, new
+        {
+            TenantId = tenantId,
+            DateFrom = dateFrom?.Date,
+            DateTo = dateTo?.Date,
+            PaymentStatus = string.IsNullOrWhiteSpace(paymentStatus) ? "ALL" : paymentStatus.Trim().ToUpperInvariant(),
+            Search = string.IsNullOrWhiteSpace(search) ? null : search.Trim()
         });
 
         return Ok(ApiResponse<object>.Ok(rows));

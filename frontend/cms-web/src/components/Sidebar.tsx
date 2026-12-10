@@ -27,7 +27,7 @@ import './Sidebar.css';
 export type ModuleKey =
   | 'DASHBOARD' | 'PATIENTS' | 'TRIAGE' | 'EMR' | 'ANC' | 'INPATIENT' | 'APPOINTMENTS' | 'QUEUE'
   | 'FACIAL' | 'COSMETICS' | 'LAB' | 'PHARMACY' | 'BILLING' | 'PAYROLL' | 'REPORTS' | 'REPORT_BUILDER'
-  | 'REPORT_SALES' | 'REPORT_COSMETICS_SALES' | 'REPORT_LAB_SALES' | 'REPORT_PATIENT_VISIT' | 'REPORT_AGE_STRATIFIED' | 'REPORT_SEX_STRATIFIED' | 'REPORT_DOCTOR_PERFORMANCE' | 'REPORT_DIAGNOSIS' | 'REPORT_PROCEDURE' | 'REPORT_MY_PATIENT_SUMMARY' | 'REPORT_NURSE_ORDERS' | 'REPORT_FACIAL_PLC' | 'REPORT_FACIAL_OTHER'
+  | 'REPORT_SALES' | 'REPORT_COSMETICS_SALES' | 'REPORT_LAB_SALES' | 'REPORT_LAB_TEST_SALES' | 'REPORT_PATIENT_VISIT' | 'REPORT_AGE_STRATIFIED' | 'REPORT_SEX_STRATIFIED' | 'REPORT_DOCTOR_PERFORMANCE' | 'REPORT_DIAGNOSIS' | 'REPORT_PROCEDURE' | 'REPORT_MY_PATIENT_SUMMARY' | 'REPORT_NURSE_ORDERS' | 'REPORT_FACIAL_PLC' | 'REPORT_FACIAL_OTHER'
   | 'PATIENT_PORTAL' | 'USER_MGMT' | 'SERVICE_MGMT' | 'MODULE_MGMT' | 'API_MGMT'
   | 'SETTINGS' | 'APPEARANCE' | 'INTEGRATIONS' | 'SMS_MESSAGING' | 'AUDIT_LOG' | 'TELEMED' | 'CHANGE_PASSWORD';
 
@@ -68,6 +68,7 @@ export const MODULE_ITEMS: { key: ModuleKey; label: string; category: string; ic
   { key: 'REPORT_SALES', label: 'Sales Report', category: 'Reports', icon: DollarSign, color: '#34d399' },
   { key: 'REPORT_COSMETICS_SALES', label: 'Cosmetics Sales Report', category: 'Reports', icon: Package, color: '#c026d3' },
   { key: 'REPORT_LAB_SALES', label: 'Laboratory Sales Report', category: 'Reports', icon: FlaskConical, color: '#0284c7' },
+  { key: 'REPORT_LAB_TEST_SALES', label: 'Laboratory Test Sales Report', category: 'Reports', icon: FlaskConical, color: '#0369a1' },
   { key: 'REPORT_PATIENT_VISIT', label: 'Patient Visit Report', category: 'Reports', icon: Users, color: '#0d9488' },
   { key: 'REPORT_FACIAL_PLC', label: 'Facial PLC Report', category: 'Reports', icon: Sparkles, color: '#fb7185' },
   { key: 'REPORT_FACIAL_OTHER', label: 'Other Facial Report', category: 'Reports', icon: Activity, color: '#0ea5e9' },

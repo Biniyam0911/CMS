@@ -71,6 +71,67 @@ const isLikelyPhone = (val: string): boolean => {
 };
 
 export default function SmsMessagingPage() {
+  const [activeTab, setActiveTab] = useState<'bulk' | 'automated'>('bulk');
+
+  // Automated SMS state
+  const [autoLoading, setAutoLoading] = useState(false);
+  const [autoSaving, setAutoSaving] = useState(false);
+  const [autoConfig, setAutoConfig] = useState<{
+    patientRegistrationEnabled: boolean;
+    clinicAppointmentEnabled: boolean;
+    facialAppointmentEnabled: boolean;
+  }>({
+    patientRegistrationEnabled: true,
+    clinicAppointmentEnabled: true,
+    facialAppointmentEnabled: true
+  });
+  const [autoTemplates, setAutoTemplates] = useState<any[]>([]);
+  const [autoMessage, setAutoMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const loadAutomationSettings = async () => {
+    try {
+      setAutoLoading(true);
+      const res: any = await api.get('/sms/automation-settings');
+      const payload = res?.data ?? res;
+      if (payload?.config) {
+        setAutoConfig({
+          patientRegistrationEnabled: payload.config.patientRegistrationEnabled ?? true,
+          clinicAppointmentEnabled: payload.config.clinicAppointmentEnabled ?? true,
+          facialAppointmentEnabled: payload.config.facialAppointmentEnabled ?? true
+        });
+      }
+      if (Array.isArray(payload?.templates)) {
+        setAutoTemplates(payload.templates);
+      }
+    } catch (err) {
+      console.error('Failed to load automated SMS settings:', err);
+    } finally {
+      setAutoLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'automated') {
+      loadAutomationSettings();
+    }
+  }, [activeTab]);
+
+  const handleToggleAutomation = async (key: 'patientRegistrationEnabled' | 'clinicAppointmentEnabled' | 'facialAppointmentEnabled', nextVal: boolean) => {
+    const updated = { ...autoConfig, [key]: nextVal };
+    setAutoConfig(updated);
+    setAutoMessage(null);
+    try {
+      setAutoSaving(true);
+      await api.put('/sms/automation-settings', updated);
+      setAutoMessage({ type: 'success', text: `Automated SMS setting ${nextVal ? 'enabled' : 'stopped'} successfully.` });
+    } catch (err: any) {
+      setAutoConfig(autoConfig);
+      setAutoMessage({ type: 'error', text: err?.message || 'Failed to update automated SMS setting.' });
+    } finally {
+      setAutoSaving(false);
+    }
+  };
+
   // Audience checkboxes & configurable inputs
   const [includeFrequent, setIncludeFrequent] = useState(false);
   const [minVisitsInput, setMinVisitsInput] = useState<number>(10);
@@ -596,6 +657,121 @@ export default function SmsMessagingPage() {
         </div>
       </div>
 
+      {/* Tabs */}
+      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => setActiveTab('bulk')}
+          className={activeTab === 'bulk' ? 'btn-primary' : 'btn-secondary'}
+          style={{ padding: '8px 16px', fontSize: '0.85rem', fontWeight: 700 }}
+        >
+          <Send size={15} /> Bulk &amp; Single SMS
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('automated')}
+          className={activeTab === 'automated' ? 'btn-primary' : 'btn-secondary'}
+          style={{ padding: '8px 16px', fontSize: '0.85rem', fontWeight: 700 }}
+        >
+          <MessageSquare size={15} /> Automated Messaging
+        </button>
+      </div>
+
+      {activeTab === 'automated' && (
+        <div className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+            <div>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Automated System Messages</h3>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                Preview the automated SMS messages sent by the system for patient registration, clinic appointments, and facial appointments. Toggle any trigger off to stop sending it automatically.
+              </p>
+            </div>
+            <button type="button" onClick={loadAutomationSettings} className="btn-secondary" disabled={autoLoading} style={{ fontSize: '0.8rem' }}>
+              <RefreshCw size={14} className={autoLoading ? 'spin' : ''} /> Refresh
+            </button>
+          </div>
+
+          {autoMessage && (
+            <div style={{
+              padding: '10px 14px',
+              borderRadius: '8px',
+              fontSize: '0.83rem',
+              background: autoMessage.type === 'success' ? 'rgba(16,185,129,0.14)' : 'rgba(239,68,68,0.14)',
+              border: `1px solid ${autoMessage.type === 'success' ? '#10b981' : '#ef4444'}`,
+              color: autoMessage.type === 'success' ? '#047857' : '#b91c1c',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}>
+              {autoMessage.type === 'success' ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
+              <span>{autoMessage.text}</span>
+            </div>
+          )}
+
+          {autoLoading ? (
+            <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
+              <Loader2 size={20} className="spin" style={{ margin: '0 auto 6px' }} /> Loading automated SMS templates...
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+              {autoTemplates.map((tpl: any) => {
+                const key = tpl.key as 'patientRegistrationEnabled' | 'clinicAppointmentEnabled' | 'facialAppointmentEnabled';
+                const isEnabled = autoConfig[key];
+                return (
+                  <div
+                    key={tpl.key}
+                    style={{
+                      padding: '16px',
+                      borderRadius: '10px',
+                      border: `1.5px solid ${isEnabled ? '#bae6fd' : '#fecaca'}`,
+                      background: isEnabled ? '#f8fafc' : '#fff5f5',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-main)' }}>{tpl.title}</div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>{tpl.description}</div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={autoSaving}
+                        onClick={() => handleToggleAutomation(key, !isEnabled)}
+                        className={isEnabled ? 'btn-danger' : 'btn-primary'}
+                        style={{ padding: '5px 12px', fontSize: '0.75rem', fontWeight: 700, whiteSpace: 'nowrap' }}
+                      >
+                        {isEnabled ? 'Stop Auto SMS' : 'Resume Auto SMS'}
+                      </button>
+                    </div>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: isEnabled ? '#059669' : '#dc2626' }}>
+                      Status: {isEnabled ? 'ACTIVE (Sending Automatically)' : 'STOPPED (Paused)'}
+                    </div>
+                    <pre style={{
+                      margin: 0,
+                      padding: '12px',
+                      borderRadius: '8px',
+                      background: '#ffffff',
+                      border: '1px solid var(--border-color)',
+                      fontSize: '0.76rem',
+                      lineHeight: 1.5,
+                      whiteSpace: 'pre-wrap',
+                      fontFamily: 'inherit',
+                      color: '#1e293b'
+                    }}>
+                      {tpl.messageTemplate}
+                    </pre>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'bulk' && (
+      <>
       {/* Audience Selection Checkboxes & Import */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '16px' }}>
         {/* Checkbox 1: Patients (> X Visits) */}
@@ -1202,6 +1378,8 @@ export default function SmsMessagingPage() {
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

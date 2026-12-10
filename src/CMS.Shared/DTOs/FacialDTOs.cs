@@ -17,7 +17,8 @@ public record FacialRegistrationCreateDto(
     string? DoctorName,
     bool IsPlc,
     bool IsOther,
-    string? Notes
+    string? Notes,
+    string? Status = null
 );
 
 public class FacialRegistrationDto

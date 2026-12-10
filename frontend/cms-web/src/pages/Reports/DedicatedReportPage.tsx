@@ -75,8 +75,14 @@ const REPORT_CONFIGS: Record<string, ReportConfig> = {
   REPORT_LAB_SALES: {
     title: 'Laboratory Sales & Revenue Report',
     category: 'Laboratory & Diagnostics',
-    description: 'Itemized laboratory test orders, quantities, unit prices, and revenue breakdown filtered by date range. Free and waived services are excluded.',
+    description: 'Itemized laboratory test orders, quantities, unit prices, payment status, and revenue breakdown filtered by date range.',
     icon: <FlaskConical color="#0284c7" size={24} />
+  },
+  REPORT_LAB_TEST_SALES: {
+    title: 'Laboratory Test Sales Report',
+    category: 'Laboratory & Diagnostics',
+    description: 'Counts of laboratory tests done within the selected date range grouped by test name and payment status.',
+    icon: <FlaskConical color="#0369a1" size={24} />
   },
   REPORT_PATIENT_VISIT: {
     title: 'Patient Visit Report',
@@ -135,7 +141,7 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
   const hideProcedurePricing = isNurseUser || nurseProcedureMode;
 
   // Filter Dropdowns (default to today for sales/facial/cosmetics/lab sales reports)
-  const isFacialOrCosmeticsReport = reportType === 'REPORT_FACIAL_PLC' || reportType === 'REPORT_FACIAL_OTHER' || reportType === 'REPORT_COSMETICS_SALES' || reportType === 'REPORT_LAB_SALES';
+  const isFacialOrCosmeticsReport = reportType === 'REPORT_FACIAL_PLC' || reportType === 'REPORT_FACIAL_OTHER' || reportType === 'REPORT_COSMETICS_SALES' || reportType === 'REPORT_LAB_SALES' || reportType === 'REPORT_LAB_TEST_SALES';
   const [datePreset, setDatePreset] = useState<'this_month' | 'last_30_days' | 'today' | 'yesterday' | 'last_7_days' | 'last_month' | 'this_year' | 'custom'>(() => {
     return (reportType === 'REPORT_SALES' || isFacialOrCosmeticsReport) ? 'custom' : 'this_month';
   });
@@ -155,6 +161,7 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
   const [selectedProcedurePayment, setSelectedProcedurePayment] = useState<string>('PAID');
   const [selectedVisitType, setSelectedVisitType] = useState<string>('ALL');
   const [selectedVisitPayment, setSelectedVisitPayment] = useState<string>('ALL');
+  const [selectedReportPayment, setSelectedReportPayment] = useState<string>('ALL');
 
   // Dynamic Options
   const [doctorsList, setDoctorsList] = useState<{ id: number; name: string }[]>([]);
@@ -399,7 +406,8 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
         const endpoint = reportType === 'REPORT_FACIAL_PLC' ? '/reports/facial-plc' : '/reports/facial-other';
         const res: any = await api.get<any>(endpoint, {
           dateFrom,
-          dateTo
+          dateTo,
+          paymentStatus: selectedReportPayment
         });
         const raw = Array.isArray(res) ? res : (res?.data || res?.Data || []);
         const mapped = raw.map((r: any) => ({
@@ -417,13 +425,15 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
           discount: Number(r.discount ?? r.Discount ?? 0),
           totalPrice: Number(r.totalPrice ?? r.TotalPrice ?? 0),
           doctorName: r.doctorName || r.DoctorName || '—',
-          status: r.status || r.Status || 'Completed'
+          paymentStatus: r.paymentStatus || r.PaymentStatus || r.status || r.Status || 'Paid',
+          status: r.status || r.Status || r.paymentStatus || r.PaymentStatus || 'Paid'
         }));
         setData(mapped);
       } else if (reportType === 'REPORT_COSMETICS_SALES') {
         const res: any = await api.get<any>('/reports/cosmetics-sales', {
           dateFrom,
-          dateTo
+          dateTo,
+          paymentStatus: selectedReportPayment
         });
         const raw = Array.isArray(res) ? res : (res?.data || res?.Data || []);
         setData(raw);
@@ -431,7 +441,16 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
         const res: any = await api.get<any>('/reports/laboratory-sales', {
           dateFrom,
           dateTo,
-          receptionist: selectedReceptionist
+          receptionist: selectedReceptionist,
+          paymentStatus: selectedReportPayment
+        });
+        const raw = Array.isArray(res) ? res : (res?.data || res?.Data || []);
+        setData(raw);
+      } else if (reportType === 'REPORT_LAB_TEST_SALES') {
+        const res: any = await api.get<any>('/reports/laboratory-test-sales', {
+          dateFrom,
+          dateTo,
+          paymentStatus: selectedReportPayment
         });
         const raw = Array.isArray(res) ? res : (res?.data || res?.Data || []);
         setData(raw);
@@ -458,7 +477,7 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
   }, [
     reportType, dateFrom, dateTo, selectedReceptionist, selectedPaymentStatus,
     selectedAgeGroup, selectedGender, selectedDoctor, selectedSpecialty,
-    selectedLimit, selectedCategory, selectedProcedurePayment, selectedVisitType, selectedVisitPayment
+    selectedLimit, selectedCategory, selectedProcedurePayment, selectedVisitType, selectedVisitPayment, selectedReportPayment
   ]);
 
   // Export functions
@@ -567,6 +586,15 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
     const uniqueInvoices = new Set(data.map(r => r.invoiceNo || r.InvoiceNo).filter(Boolean)).size;
     const uniqueTests = new Set(data.map(r => r.testName || r.TestName).filter(Boolean)).size;
     return { count, totalRev, totalQty, uniqueInvoices, uniqueTests };
+  }, [reportType, data]);
+
+  const labTestSalesSummary = useMemo(() => {
+    if (reportType !== 'REPORT_LAB_TEST_SALES') return null;
+    const totalTestsDone = data.reduce((s, r) => s + (Number(r.testCount ?? r.TestCount) || 0), 0);
+    const totalOrders = data.reduce((s, r) => s + (Number(r.orderCount ?? r.OrderCount) || 0), 0);
+    const totalRev = data.reduce((s, r) => s + (Number(r.totalRevenue ?? r.TotalRevenue) || 0), 0);
+    const uniqueTestTypes = new Set(data.map(r => r.testName || r.TestName).filter(Boolean)).size;
+    return { totalTestsDone, totalOrders, totalRev, uniqueTestTypes };
   }, [reportType, data]);
 
   const patientVisitSummary = useMemo(() => {
@@ -822,6 +850,23 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
             </>
           )}
 
+          {/* Payment Status Filter for Facial PLC/Other, Cosmetics, Lab Sales, and Lab Test Sales */}
+          {(reportType === 'REPORT_FACIAL_PLC' || reportType === 'REPORT_FACIAL_OTHER' || reportType === 'REPORT_COSMETICS_SALES' || reportType === 'REPORT_LAB_SALES' || reportType === 'REPORT_LAB_TEST_SALES') && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Payment Status</label>
+              <select
+                value={selectedReportPayment}
+                onChange={e => setSelectedReportPayment(e.target.value)}
+                style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid var(--border-color)', background: 'var(--bg-card)', fontSize: '0.82rem', minWidth: '150px' }}
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="PAID">Paid Only</option>
+                <option value="PENDING">Pending</option>
+                <option value="WAIVED">Waived</option>
+              </select>
+            </div>
+          )}
+
           {/* Procedure Report: Category, Doctor Dropdown & View Mode */}
           {reportType === 'REPORT_PROCEDURE' && (
             <>
@@ -1009,7 +1054,7 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
             <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Itemized Entries</span>
           </div>
           <div className="glass-panel" style={{ padding: '18px' }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Unique Patients</span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>No. of Patients</span>
             <div style={{ fontSize: '1.5rem', fontWeight: 800, margin: '4px 0', color: '#7c3aed' }}>{procedureSummary.uniquePatients}</div>
             <span style={{ fontSize: '0.72rem', color: '#7c3aed' }}>Patients Treated</span>
           </div>
@@ -1125,6 +1170,39 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
               Br {(labSalesSummary.totalQty > 0 ? labSalesSummary.totalRev / labSalesSummary.totalQty : 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
             <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Average Unit Yield</span>
+          </div>
+        </div>
+      )}
+
+      {labTestSalesSummary && (
+        <div className="no-print" style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, 1fr)', gap: '16px' }}>
+          <div className="glass-panel" style={{ padding: '18px' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Tests Done</span>
+            <div style={{ fontSize: '1.5rem', fontWeight: 800, margin: '4px 0', color: '#0284c7' }}>
+              {labTestSalesSummary.totalTestsDone.toFixed(0)}
+            </div>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Tests Within Date Range</span>
+          </div>
+          <div className="glass-panel" style={{ padding: '18px' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Distinct Test Types</span>
+            <div style={{ fontSize: '1.5rem', fontWeight: 800, margin: '4px 0', color: '#7c3aed' }}>
+              {labTestSalesSummary.uniqueTestTypes}
+            </div>
+            <span style={{ fontSize: '0.72rem', color: '#7c3aed' }}>Laboratory Catalog</span>
+          </div>
+          <div className="glass-panel" style={{ padding: '18px' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Orders</span>
+            <div style={{ fontSize: '1.5rem', fontWeight: 800, margin: '4px 0', color: '#0891b2' }}>
+              {labTestSalesSummary.totalOrders}
+            </div>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Order Line Items</span>
+          </div>
+          <div className="glass-panel" style={{ padding: '18px' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Test Revenue</span>
+            <div style={{ fontSize: '1.5rem', fontWeight: 800, margin: '4px 0', color: '#059669' }}>
+              Br {labTestSalesSummary.totalRev.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+            </div>
+            <span style={{ fontSize: '0.72rem', color: '#059669' }}>Gross Lab Test Sales</span>
           </div>
         </div>
       )}
@@ -1286,7 +1364,7 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
                       <th style={{ textAlign: 'right' }}>Total Price (Br)</th>
                       <th>Doctor</th>
                       <th>Type</th>
-                      <th>Status</th>
+                      <th>Payment Status</th>
                     </>
                   )}
                   {reportType === 'REPORT_COSMETICS_SALES' && (
@@ -1303,6 +1381,7 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
                       <th style={{ textAlign: 'right' }}>Est. Profit (Br)</th>
                       <th>Category</th>
                       <th>Cashier</th>
+                      <th>Payment Status</th>
                     </>
                   )}
                   {reportType === 'REPORT_LAB_SALES' && (
@@ -1317,7 +1396,18 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
                       <th style={{ textAlign: 'right' }}>Total (Br)</th>
                       <th>Doctor</th>
                       <th>Receptionist</th>
-                      <th>Status</th>
+                      <th>Payment Status</th>
+                    </>
+                  )}
+                  {reportType === 'REPORT_LAB_TEST_SALES' && (
+                    <>
+                      <th>Lab Test / Service</th>
+                      <th style={{ textAlign: 'right' }}>Tests Done</th>
+                      <th style={{ textAlign: 'right' }}>Orders</th>
+                      <th style={{ textAlign: 'right' }}>No. of Patients</th>
+                      <th style={{ textAlign: 'right' }}>Unit Price (Br)</th>
+                      <th style={{ textAlign: 'right' }}>Total Revenue (Br)</th>
+                      <th>Payment Status</th>
                     </>
                   )}
                   {reportType === 'REPORT_PATIENT_VISIT' && (
@@ -1448,7 +1538,11 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
                       </span>
                     </td>
                     <td>
-                      <span className="badge badge-normal">{r.status || r.Status || 'Completed'}</span>
+                      {(() => {
+                        const ps = r.paymentStatus || r.PaymentStatus || r.status || r.Status || 'Paid';
+                        const cls = ps === 'Paid' ? 'badge badge-normal' : (ps === 'Waived' ? 'badge badge-info' : 'badge badge-warning');
+                        return <span className={cls}>{ps}</span>;
+                      })()}
                     </td>
                   </tr>
                 ))}
@@ -1471,10 +1565,17 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
                     </td>
                     <td>
                       <span className={(r.isPlc || r.IsPlc) ? 'badge badge-info' : 'badge badge-normal'}>
-                        {(r.isPlc || r.IsPlc) ? 'PLC' : 'Standard'}
+                        {(r.isPlc || r.IsPlc) ? 'PLC' : 'Other'}
                       </span>
                     </td>
                     <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>{r.cashier || r.Cashier || 'Cashier'}</td>
+                    <td>
+                      {(() => {
+                        const ps = r.paymentStatus || r.PaymentStatus || r.status || r.Status || 'Paid';
+                        const cls = ps === 'Paid' ? 'badge badge-normal' : (ps === 'Waived' ? 'badge badge-info' : 'badge badge-warning');
+                        return <span className={cls}>{ps}</span>;
+                      })()}
+                    </td>
                   </tr>
                 ))}
 
@@ -1493,12 +1594,34 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
                     <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>{r.doctorName || r.DoctorName || '—'}</td>
                     <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>{r.receptionist || r.Receptionist || 'Reception Staff'}</td>
                     <td>
-                      <span className={(r.status || r.Status) === 'Paid' ? 'badge badge-normal' : 'badge badge-warning'}>
-                        {r.status || r.Status || 'Paid'}
-                      </span>
+                      {(() => {
+                        const ps = r.paymentStatus || r.PaymentStatus || r.status || r.Status || 'Paid';
+                        const cls = ps === 'Paid' ? 'badge badge-normal' : (ps === 'Waived' ? 'badge badge-info' : 'badge badge-warning');
+                        return <span className={cls}>{ps}</span>;
+                      })()}
                     </td>
                   </tr>
                 ))}
+
+                {reportType === 'REPORT_LAB_TEST_SALES' && data.map((r, i) => {
+                  const ps = r.paymentStatus || r.PaymentStatus || r.status || r.Status || 'Paid';
+                  const cls = ps === 'Paid' ? 'badge badge-normal' : (ps === 'Waived' ? 'badge badge-info' : 'badge badge-warning');
+                  return (
+                    <tr key={i}>
+                      <td style={{ fontWeight: 700 }}>{r.testName || r.TestName}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 800, color: '#0284c7' }}>{Number(r.testCount ?? r.TestCount ?? 0)}</td>
+                      <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{Number(r.orderCount ?? r.OrderCount ?? 0)}</td>
+                      <td style={{ textAlign: 'right', color: 'var(--text-muted)' }}>{Number(r.patientCount ?? r.PatientCount ?? 0)}</td>
+                      <td style={{ textAlign: 'right', fontFamily: 'monospace' }}>Br {Number(r.unitPrice ?? r.UnitPrice ?? 0).toFixed(2)}</td>
+                      <td style={{ textAlign: 'right', fontWeight: 700, color: '#059669', fontFamily: 'monospace' }}>
+                        Br {Number(r.totalRevenue ?? r.TotalRevenue ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                      </td>
+                      <td>
+                        <span className={cls}>{ps}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
 
                 {reportType === 'REPORT_PATIENT_VISIT' && data.map((r, i) => {
                   const vType = r.visitType || r.VisitType || 'New';

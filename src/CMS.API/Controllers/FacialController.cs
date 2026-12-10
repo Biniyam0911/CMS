@@ -230,7 +230,7 @@ public class FacialController : ControllerBase
                 @TenantId, @RegistrationNumber, @FirstName, @MiddleName, @LastName,
                 @Age, @Gender, @Mobile, @ServiceId, @ProcedureType, @Quantity, @UnitPrice,
                 @Discount, @TotalPrice, @DoctorId, @DoctorName, @IsPlc, @IsOther, @Notes,
-                'Completed', CAST(GETDATE() AS DATE), CAST(GETDATE() AS TIME(0)), GETDATE()
+                @Status, CAST(GETDATE() AS DATE), CAST(GETDATE() AS TIME(0)), GETDATE()
             );";
 
         int newId = await conn.ExecuteScalarAsync<int>(sqlInsert, new
@@ -253,7 +253,8 @@ public class FacialController : ControllerBase
             DoctorName = dto.DoctorName?.Trim(),
             IsPlc = dto.IsPlc,
             IsOther = dto.IsOther,
-            Notes = dto.Notes?.Trim()
+            Notes = dto.Notes?.Trim(),
+            Status = string.IsNullOrWhiteSpace(dto.Status) ? "Completed" : dto.Status.Trim()
         });
 
         return Ok(ApiResponse<object>.Ok(new

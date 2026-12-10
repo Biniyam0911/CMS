@@ -48,6 +48,7 @@ public class StaffController : ControllerBase
         return Ok(ApiResponse<List<SpecializationDto>>.Ok(list));
     }
 
+    [HttpGet]
     [HttpGet("all")]
     public async Task<IActionResult> GetAllStaff()
     {
@@ -95,49 +96,114 @@ public class AppointmentsController : ControllerBase
     public async Task<IActionResult> Create([FromBody] CreateAppointmentDto dto)
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        bool isFacialReq = string.Equals(dto.AppointmentType, "Facial", StringComparison.OrdinalIgnoreCase);
+
+        // Block double-booking for same date & time:
+        // - If Facial: block regardless of doctor
+        // - If Clinic: block if same doctor (or both unassigned)
+        using (var checkConn = _dbFactory.CreateConnection())
+        {
+            if (isFacialReq)
+            {
+                int facialConflict = await checkConn.ExecuteScalarAsync<int>(@"
+                    SELECT COUNT(1)
+                    FROM Appointments WITH (NOLOCK)
+                    WHERE TenantId = @TenantId
+                      AND StatusId <> 4
+                      AND AppointmentType = 'Facial'
+                      AND SlotDateTime = @SlotDateTime",
+                    new { TenantId = tenantId, dto.SlotDateTime });
+
+                if (facialConflict > 0)
+                {
+                    return Conflict(ApiResponse<object>.Fail("A facial appointment is already scheduled for this date and time."));
+                }
+            }
+            else
+            {
+                int clinicConflict = await checkConn.ExecuteScalarAsync<int>(@"
+                    SELECT COUNT(1)
+                    FROM Appointments WITH (NOLOCK)
+                    WHERE TenantId = @TenantId
+                      AND StatusId <> 4
+                      AND ISNULL(AppointmentType, 'Clinic') = 'Clinic'
+                      AND SlotDateTime = @SlotDateTime
+                      AND ((@DoctorId IS NOT NULL AND DoctorId = @DoctorId) OR (@DoctorId IS NULL AND DoctorId IS NULL))",
+                    new { TenantId = tenantId, dto.SlotDateTime, DoctorId = dto.DoctorId.HasValue && dto.DoctorId.Value > 0 ? dto.DoctorId : (int?)null });
+
+                if (clinicConflict > 0)
+                {
+                    return Conflict(ApiResponse<object>.Fail("A clinic appointment is already scheduled for this doctor at the selected date and time."));
+                }
+            }
+        }
+
         var dtoWithTenant = dto with { TenantId = tenantId };
         int appointmentId = await _appointmentService.CreateAppointmentAsync(dtoWithTenant);
 
-        // Automated SMS when holding/scheduling an appointment
+        // Automated SMS when holding/scheduling an appointment (Clinic vs Facial)
         try
         {
-            using var conn = _dbFactory.CreateConnection();
-            var patient = await conn.QueryFirstOrDefaultAsync<(string PatientName, string MRN, string? PrimaryPhone)>(@"
-                SELECT LTRIM(RTRIM(FirstName + ' ' + ISNULL(MiddleName + ' ', '') + LastName)) AS PatientName,
-                       ISNULL(MRN, '') AS MRN,
-                       PrimaryPhone
-                FROM Patients WITH (NOLOCK)
-                WHERE Id = @PatientId AND TenantId = @TenantId",
-                new { PatientId = dto.PatientId, TenantId = tenantId });
-
-            if (!string.IsNullOrWhiteSpace(patient.PrimaryPhone))
+            bool isFacial = string.Equals(dto.AppointmentType, "Facial", StringComparison.OrdinalIgnoreCase);
+            string triggerKey = isFacial ? "FacialAppointment" : "ClinicAppointment";
+            if (await _smsService.IsAutomationTriggerEnabledAsync(tenantId, triggerKey))
             {
-                var doctorName = await conn.QueryFirstOrDefaultAsync<string>(@"
-                    SELECT ISNULL(NULLIF(st.Title, '') + ' ', 'Dr. ') + st.FirstName + ' ' + ISNULL(st.MiddleName + ' ', '') + st.LastName
-                    FROM Doctors d WITH (NOLOCK)
-                    JOIN Staff st WITH (NOLOCK) ON st.Id = d.StaffId
-                    WHERE d.Id = @DoctorId",
-                    new { DoctorId = dto.DoctorId }) ?? "Attending Specialist";
+                using var conn = _dbFactory.CreateConnection();
+                var patient = await conn.QueryFirstOrDefaultAsync<(string PatientName, string MRN, string? PrimaryPhone)>(@"
+                    SELECT LTRIM(RTRIM(FirstName + ' ' + ISNULL(MiddleName + ' ', '') + LastName)) AS PatientName,
+                           ISNULL(MRN, '') AS MRN,
+                           PrimaryPhone
+                    FROM Patients WITH (NOLOCK)
+                    WHERE Id = @PatientId AND TenantId = @TenantId",
+                    new { PatientId = dto.PatientId, TenantId = tenantId });
 
-                string reason = string.IsNullOrWhiteSpace(dto.ReasonForVisit) ? "Consultation" : dto.ReasonForVisit.Trim();
-                string dateStr = dto.SlotDateTime.ToString("MMM dd, yyyy");
-                string timeStr = dto.SlotDateTime.ToString("hh:mm tt");
+                if (!string.IsNullOrWhiteSpace(patient.PrimaryPhone))
+                {
+                    string doctorName = "Attending Specialist";
+                    if (dto.DoctorId.HasValue && dto.DoctorId.Value > 0)
+                    {
+                        doctorName = await conn.QueryFirstOrDefaultAsync<string>(@"
+                            SELECT ISNULL(NULLIF(st.Title, '') + ' ', 'Dr. ') + st.FirstName + ' ' + ISNULL(st.MiddleName + ' ', '') + st.LastName
+                            FROM Doctors d WITH (NOLOCK)
+                            JOIN Staff st WITH (NOLOCK) ON st.Id = d.StaffId
+                            WHERE d.Id = @DoctorId",
+                            new { DoctorId = dto.DoctorId.Value }) ?? "Attending Specialist";
+                    }
 
-                string smsBody =
-                    $"Hello {patient.PatientName},\n" +
-                    $"Thank you for choosing Huderma Dermatology & Aesthetic Clinic.\n" +
-                    $"Your appointment has been successfully scheduled.\n" +
-                    $"Appointment Details:\n" +
-                    $"Patient Name: {patient.PatientName}\n" +
-                    $"Card Number: {patient.MRN}\n" +
-                    $"Reason For Visit: {reason}\n" +
-                    $"Date: {dateStr}\n" +
-                    $"Time: {timeStr}\n" +
-                    $"Doctor/Specialist: {doctorName}\n" +
-                    $"We look forward to welcoming you.\n" +
-                    $"Thank you for trusting Huderma!";
+                    string reason = string.IsNullOrWhiteSpace(dto.ReasonForVisit)
+                        ? (isFacial ? "Facial Treatment" : "Consultation")
+                        : dto.ReasonForVisit.Trim();
+                    string dateStr = dto.SlotDateTime.ToString("MMM dd, yyyy");
+                    string timeStr = dto.SlotDateTime.ToString("hh:mm tt");
 
-                await _smsService.SendSmsAsync(tenantId, patient.PrimaryPhone, smsBody, "AppointmentScheduled", dto.PatientId);
+                    string smsBody = isFacial
+                        ? $"Hello {patient.PatientName},\n" +
+                          $"Thank you for choosing Huderma Aesthetic & Facial Care!\n" +
+                          $"Your facial appointment has been successfully scheduled.\n" +
+                          $"Facial Appointment Details:\n" +
+                          $"Client Name: {patient.PatientName}\n" +
+                          $"Card Number: {patient.MRN}\n" +
+                          $"Treatment / Service: {reason}\n" +
+                          $"Date: {dateStr}\n" +
+                          $"Time: {timeStr}\n" +
+                          (dto.DoctorId.HasValue && dto.DoctorId.Value > 0 ? $"Specialist: {doctorName}\n" : "") +
+                          $"We look forward to pampering you at Huderma!\n" +
+                          $"Huderma – LOVE YOUR SKIN"
+                        : $"Hello {patient.PatientName},\n" +
+                          $"Thank you for choosing Huderma Dermatology & Aesthetic Clinic.\n" +
+                          $"Your clinic appointment has been successfully scheduled.\n" +
+                          $"Appointment Details:\n" +
+                          $"Patient Name: {patient.PatientName}\n" +
+                          $"Card Number: {patient.MRN}\n" +
+                          $"Reason For Visit: {reason}\n" +
+                          $"Date: {dateStr}\n" +
+                          $"Time: {timeStr}\n" +
+                          (dto.DoctorId.HasValue && dto.DoctorId.Value > 0 ? $"Doctor/Specialist: {doctorName}\n" : "") +
+                          $"We look forward to welcoming you.\n" +
+                          $"Thank you for trusting Huderma!";
+
+                    await _smsService.SendSmsAsync(tenantId, patient.PrimaryPhone, smsBody, isFacial ? "FacialAppointmentScheduled" : "AppointmentScheduled", dto.PatientId);
+                }
             }
         }
         catch (Exception ex)
@@ -227,23 +293,54 @@ public class AppointmentsController : ControllerBase
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
 
-        // Capture old appointment date/details before rescheduling
-        (int PatientId, string PatientName, string? PrimaryPhone, DateTime OldSlotDateTime, string? ReasonForVisit) prev = default;
-        try
+        // Capture old appointment date/details before rescheduling & check conflicts
+        (int PatientId, string PatientName, string? PrimaryPhone, DateTime OldSlotDateTime, string? ReasonForVisit, int? DoctorId, string? AppointmentType) prev = default;
+        using (var conn = _dbFactory.CreateConnection())
         {
-            using var conn = _dbFactory.CreateConnection();
-            prev = await conn.QueryFirstOrDefaultAsync<(int PatientId, string PatientName, string? PrimaryPhone, DateTime OldSlotDateTime, string? ReasonForVisit)>(@"
+            prev = await conn.QueryFirstOrDefaultAsync<(int PatientId, string PatientName, string? PrimaryPhone, DateTime OldSlotDateTime, string? ReasonForVisit, int? DoctorId, string? AppointmentType)>(@"
                 SELECT a.PatientId,
                        LTRIM(RTRIM(p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName)) AS PatientName,
                        p.PrimaryPhone,
                        a.SlotDateTime AS OldSlotDateTime,
-                       a.ReasonForVisit
+                       a.ReasonForVisit,
+                       a.DoctorId,
+                       ISNULL(a.AppointmentType, 'Clinic') AS AppointmentType
                 FROM Appointments a WITH (NOLOCK)
                 JOIN Patients p WITH (NOLOCK) ON p.Id = a.PatientId
                 WHERE a.Id = @AppointmentId AND a.TenantId = @TenantId",
                 new { AppointmentId = id, TenantId = tenantId });
+
+            bool isFacialAppt = string.Equals(prev.AppointmentType, "Facial", StringComparison.OrdinalIgnoreCase);
+            if (isFacialAppt)
+            {
+                int facialConflict = await conn.ExecuteScalarAsync<int>(@"
+                    SELECT COUNT(1)
+                    FROM Appointments WITH (NOLOCK)
+                    WHERE TenantId = @TenantId
+                      AND Id <> @Id
+                      AND StatusId <> 4
+                      AND AppointmentType = 'Facial'
+                      AND SlotDateTime = @SlotDateTime",
+                    new { TenantId = tenantId, Id = id, SlotDateTime = dto.NewSlotDateTime });
+                if (facialConflict > 0)
+                    return Conflict(ApiResponse<object>.Fail("A facial appointment is already scheduled for this date and time."));
+            }
+            else
+            {
+                int clinicConflict = await conn.ExecuteScalarAsync<int>(@"
+                    SELECT COUNT(1)
+                    FROM Appointments WITH (NOLOCK)
+                    WHERE TenantId = @TenantId
+                      AND Id <> @Id
+                      AND StatusId <> 4
+                      AND ISNULL(AppointmentType, 'Clinic') = 'Clinic'
+                      AND SlotDateTime = @SlotDateTime
+                      AND ((@DoctorId IS NOT NULL AND DoctorId = @DoctorId) OR (@DoctorId IS NULL AND DoctorId IS NULL))",
+                    new { TenantId = tenantId, Id = id, SlotDateTime = dto.NewSlotDateTime, DoctorId = prev.DoctorId });
+                if (clinicConflict > 0)
+                    return Conflict(ApiResponse<object>.Fail("A clinic appointment is already scheduled for this doctor at the selected date and time."));
+            }
         }
-        catch { }
 
         var success = await _appointmentService.RescheduleAppointmentAsync(tenantId, id, dto.NewSlotDateTime, dto.DurationMinutes);
 

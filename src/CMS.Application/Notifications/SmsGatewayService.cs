@@ -183,6 +183,69 @@ public class SmsGatewayService
         });
     }
 
+    public async Task<SmsAutomationSettingsDto> GetAutomationSettingsAsync(byte tenantId)
+    {
+        using var conn = _dbFactory.CreateConnection();
+        var json = await conn.QueryFirstOrDefaultAsync<string?>(@"
+            SELECT CredentialsJson
+            FROM IntegrationConfigs WITH (NOLOCK)
+            WHERE TenantId = @TenantId AND ProviderCode = 'SMS_AUTOMATION';",
+            new { TenantId = tenantId });
+
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<SmsAutomationSettingsDto>(
+                    json,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                if (parsed != null) return parsed;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to parse SMS_AUTOMATION settings for tenant {TenantId}", tenantId);
+            }
+        }
+
+        return new SmsAutomationSettingsDto();
+    }
+
+    public async Task SaveAutomationSettingsAsync(byte tenantId, SmsAutomationSettingsDto dto)
+    {
+        using var conn = _dbFactory.CreateConnection();
+        string json = JsonSerializer.Serialize(dto);
+
+        var sql = @"
+            IF EXISTS (SELECT 1 FROM IntegrationConfigs WHERE TenantId = @TenantId AND ProviderCode = 'SMS_AUTOMATION')
+            BEGIN
+                UPDATE IntegrationConfigs
+                SET IsEnabled = 1,
+                    CredentialsJson = @CredentialsJson,
+                    HealthStatus = 'Healthy',
+                    UpdatedAt = GETDATE()
+                WHERE TenantId = @TenantId AND ProviderCode = 'SMS_AUTOMATION';
+            END
+            ELSE
+            BEGIN
+                INSERT INTO IntegrationConfigs (TenantId, ProviderCode, ProviderType, DisplayName, IsEnabled, IsPrimary, CredentialsJson, HealthStatus, UpdatedAt)
+                VALUES (@TenantId, 'SMS_AUTOMATION', 'SMS', 'Automated SMS Controls', 1, 0, @CredentialsJson, 'Healthy', GETDATE());
+            END";
+
+        await conn.ExecuteAsync(sql, new { TenantId = tenantId, CredentialsJson = json });
+    }
+
+    public async Task<bool> IsAutomationTriggerEnabledAsync(byte tenantId, string triggerKey)
+    {
+        var cfg = await GetAutomationSettingsAsync(tenantId);
+        return triggerKey switch
+        {
+            "PatientRegistration" => cfg.PatientRegistrationEnabled,
+            "ClinicAppointment" => cfg.ClinicAppointmentEnabled,
+            "FacialAppointment" => cfg.FacialAppointmentEnabled,
+            _ => true
+        };
+    }
+
     public async Task<long> SendSmsAsync(byte tenantId, string recipientPhone, string message, string triggerEvent = "Manual", int? patientId = null)
     {
         string normalized = NormalizeEthiopianPhone(recipientPhone);
@@ -764,4 +827,11 @@ public class BulkSmsResultDto
     public int SentCount { get; set; }
     public int FailedCount { get; set; }
     public List<BulkSmsFailureDto> Failures { get; set; } = new();
+}
+
+public class SmsAutomationSettingsDto
+{
+    public bool PatientRegistrationEnabled { get; set; } = true;
+    public bool ClinicAppointmentEnabled { get; set; } = true;
+    public bool FacialAppointmentEnabled { get; set; } = true;
 }

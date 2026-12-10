@@ -86,7 +86,7 @@ export default function FacialPage() {
   const [totalPrice, setTotalPrice] = useState<number>(0);
   const [selectedDoctorId, setSelectedDoctorId] = useState<number | ''>('');
   const [doctorName, setDoctorName] = useState('');
-  const [isPlc, setIsPlc] = useState(true);
+  const [isPlc, setIsPlc] = useState(false);
   const [isOther, setIsOther] = useState(false);
   const [notes, setNotes] = useState('');
 
@@ -137,11 +137,21 @@ export default function FacialPage() {
   const [registrations, setRegistrations] = useState<FacialRegistration[]>([]);
   const [loadingList, setLoadingList] = useState(false);
 
-  // View & Filter State
+  // View & Filter State (1 month max: This Month, Last Month, or Custom within Current Month only)
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'ALL' | 'PLC' | 'OTHER'>('ALL');
-  const [filterDateFrom, setFilterDateFrom] = useState('');
-  const [filterDateTo, setFilterDateTo] = useState('');
+  const getMonthBounds = (offsetMonths = 0) => {
+    const now = new Date();
+    const first = new Date(now.getFullYear(), now.getMonth() + offsetMonths, 1);
+    const last = new Date(now.getFullYear(), now.getMonth() + offsetMonths + 1, 0);
+    const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return { start: fmt(first), end: fmt(last) };
+  };
+  const currentMonthBounds = useMemo(() => getMonthBounds(0), []);
+  const lastMonthBounds = useMemo(() => getMonthBounds(-1), []);
+  const [dateRangeMode, setDateRangeMode] = useState<'this_month' | 'last_month' | 'custom'>('this_month');
+  const [filterDateFrom, setFilterDateFrom] = useState(() => getMonthBounds(0).start);
+  const [filterDateTo, setFilterDateTo] = useState(() => getMonthBounds(0).end);
 
   // Auto-dismiss toasts
   useEffect(() => {
@@ -158,13 +168,13 @@ export default function FacialPage() {
     }
   }, [errorToast]);
 
-  // Load Facial Services and Staff with Doctor Role
+  // Load Facial Services and Employees
   useEffect(() => {
     const loadInitialData = async () => {
       try {
-        const [servicesRes, doctorsRes] = await Promise.all([
+        const [servicesRes, staffRes] = await Promise.all([
           api.get<any>('/facial/services').catch(() => api.get<any>('/services?category=Facial&limit=100')),
-          api.get<any>('/staff/doctors').catch(() => api.get<any>('/doctors')).catch(() => [])
+          api.get<any>('/staff').catch(() => api.get<any>('/staff/doctors')).catch(() => [])
         ]);
 
         const svcList: any[] = Array.isArray(servicesRes)
@@ -182,26 +192,22 @@ export default function FacialPage() {
           })));
         }
 
-        const docList: any[] = Array.isArray(doctorsRes)
-          ? doctorsRes
-          : (doctorsRes?.data || doctorsRes?.Data || []);
+        const empList: any[] = Array.isArray(staffRes)
+          ? staffRes
+          : (staffRes?.data || staffRes?.Data || []);
 
-        if (docList.length > 0) {
-          const mappedDocs = docList.map(d => {
-            const rawName = d.doctorName || d.DoctorName || d.name || d.Name
-              || `${d.firstName || d.FirstName || ''} ${d.lastName || d.LastName || ''}`.trim()
-              || `Dr. #${d.id || d.Id}`;
+        if (empList.length > 0) {
+          const mappedEmployees = empList.map(d => {
+            const rawName = d.fullName || d.FullName || d.name || d.Name || d.doctorName || d.DoctorName
+              || `${d.firstName || d.FirstName || ''} ${d.middleName || d.MiddleName || ''} ${d.lastName || d.LastName || ''}`.replace(/\s+/g, ' ').trim()
+              || `Employee #${d.id || d.Id}`;
             return {
               id: d.id || d.Id,
-              name: rawName.startsWith('Dr.') ? rawName : `Dr. ${rawName}`,
-              specialization: d.specializationName || d.SpecializationName || d.specialization || d.Specialization || 'Dermatology & Aesthetics'
+              name: rawName,
+              specialization: ''
             };
           });
-          setDoctors(mappedDocs);
-          if (mappedDocs.length > 0) {
-            setSelectedDoctorId(mappedDocs[0].id);
-            setDoctorName(mappedDocs[0].name);
-          }
+          setDoctors(mappedEmployees);
         }
       } catch (err) {
         console.warn('Initial facial data loading warning:', err);
@@ -213,10 +219,15 @@ export default function FacialPage() {
   }, []);
 
   // Fetch registrations
-  const loadRegistrations = async () => {
+  const loadRegistrations = async (fromOverride?: string, toOverride?: string) => {
     setLoadingList(true);
     try {
-      const res: any = await api.get<any>('/facial/registrations?limit=300');
+      const fDate = fromOverride ?? filterDateFrom;
+      const tDate = toOverride ?? filterDateTo;
+      const params: Record<string, string> = { limit: '500' };
+      if (fDate) params.fromDate = fDate;
+      if (tDate) params.toDate = tDate;
+      const res: any = await api.get<any>('/facial/registrations', params);
       const list = Array.isArray(res) ? res : (res?.data || res?.Data || []);
       setRegistrations(list);
     } catch (err) {
@@ -225,6 +236,12 @@ export default function FacialPage() {
       setLoadingList(false);
     }
   };
+
+  useEffect(() => {
+    if (filterDateFrom && filterDateTo) {
+      loadRegistrations(filterDateFrom, filterDateTo);
+    }
+  }, [filterDateFrom, filterDateTo]);
 
   // Search previously recorded patients in Facial / Clinic by Phone
   const handleSearchPatientByPhone = async () => {
@@ -353,7 +370,7 @@ export default function FacialPage() {
     setUnitPrice(0);
     setDiscount('0');
     setTotalPrice(0);
-    setIsPlc(true);
+    setIsPlc(false);
     setIsOther(false);
     setNotes('');
     setPayAmount('');
@@ -381,6 +398,11 @@ export default function FacialPage() {
       return;
     }
 
+    if (!isPlc && !isOther) {
+      setErrorToast('Please select PLC or Other category.');
+      return;
+    }
+
     setSaving(true);
     try {
       const payload = {
@@ -400,7 +422,8 @@ export default function FacialPage() {
         doctorName: doctorName.trim() || null,
         isPlc,
         isOther,
-        notes: notes.trim() || null
+        notes: notes.trim() || null,
+        status: payMethod === '4' ? 'Waived' : 'Paid'
       };
 
       const res: any = await api.post('/facial/registrations', payload);
@@ -459,6 +482,11 @@ export default function FacialPage() {
       return;
     }
 
+    if (!isPlc && !isOther) {
+      setErrorToast('Please select PLC or Other category.');
+      return;
+    }
+
     setIsProcessingPayment(true);
     try {
       // 1. Save Facial Registration
@@ -479,7 +507,8 @@ export default function FacialPage() {
         doctorName: doctorName.trim() || null,
         isPlc,
         isOther,
-        notes: notes.trim() || null
+        notes: notes.trim() || null,
+        status: payMethod === '4' ? 'Waived' : 'Paid'
       };
 
       const regRes: any = await api.post('/facial/registrations', regPayload);
@@ -561,7 +590,7 @@ export default function FacialPage() {
       };
 
       setSettledInvoice(settled);
-      setSuccessToast(`Payment accepted (Status: Paid) & Registration ${regNumber} recorded!`);
+      setSuccessToast(`${isFree ? 'Waiver confirmed (Status: Waived)' : 'Payment accepted (Status: Paid)'} & Registration ${regNumber} recorded!`);
 
       // Clear the form as requested
       setFirstName('');
@@ -578,7 +607,7 @@ export default function FacialPage() {
       setUnitPrice(0);
       setDiscount('0');
       setTotalPrice(0);
-      setIsPlc(true);
+      setIsPlc(false);
       setIsOther(false);
       setNotes('');
       setPayAmount('');
@@ -882,7 +911,7 @@ export default function FacialPage() {
             </span>
             <button
               type="button"
-              onClick={loadRegistrations}
+              onClick={() => loadRegistrations()}
               title="Refresh Records"
               className="btn-secondary"
               style={{
@@ -964,6 +993,33 @@ export default function FacialPage() {
                         outline: 'none'
                       }}
                     />
+                  </div>
+
+                  {/* Gender */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '5px' }}>
+                      Gender
+                    </label>
+                    <select
+                      value={gender}
+                      onChange={e => setGender(e.target.value)}
+                      style={{
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        padding: '9px 12px',
+                        background: '#ffffff',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '6px',
+                        fontSize: '0.85rem',
+                        color: '#111827',
+                        outline: 'none',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <option value="">Select Gender...</option>
+                      <option value="Female">Female</option>
+                      <option value="Male">Male</option>
+                    </select>
                   </div>
 
                   {/* Procedure Type (Multi-select from Category = 'Facial' + Dynamic Table) */}
@@ -1161,14 +1217,19 @@ export default function FacialPage() {
                     </div>
                   </div>
 
-                  {/* Gender */}
-                  <div>
+                  {/* Required Dropdown: PLC and Other */}
+                  <div style={{ marginTop: '4px' }}>
                     <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '5px' }}>
-                      Gender
+                      Category (PLC / Other) <span style={{ color: '#ef4444' }}>*</span>
                     </label>
                     <select
-                      value={gender}
-                      onChange={e => setGender(e.target.value)}
+                      value={isPlc ? 'PLC' : (isOther ? 'OTHER' : '')}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setIsPlc(val === 'PLC');
+                        setIsOther(val === 'OTHER');
+                      }}
+                      required
                       style={{
                         width: '100%',
                         boxSizing: 'border-box',
@@ -1182,74 +1243,10 @@ export default function FacialPage() {
                         cursor: 'pointer'
                       }}
                     >
-                      <option value="">Select Gender...</option>
-                      <option value="Female">Female</option>
-                      <option value="Male">Male</option>
-                      <option value="Other">Other</option>
+                      <option value="">-- Select Category (Required) --</option>
+                      <option value="PLC">PLC</option>
+                      <option value="OTHER">Other</option>
                     </select>
-                  </div>
-
-                  {/* Radio Buttons: PLC and Other */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '28px', marginTop: '6px' }}>
-                    
-                    {/* PLC Radio */}
-                    <label style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      cursor: 'pointer',
-                      fontSize: '0.88rem',
-                      fontWeight: 700,
-                      color: isPlc ? '#0284c7' : '#374151'
-                    }}>
-                      <input
-                        type="radio"
-                        name="facialCategoryType"
-                        value="PLC"
-                        checked={isPlc && !isOther}
-                        onChange={() => {
-                          setIsPlc(true);
-                          setIsOther(false);
-                        }}
-                        style={{
-                          width: '18px',
-                          height: '18px',
-                          cursor: 'pointer',
-                          accentColor: '#0284c7'
-                        }}
-                      />
-                      <span>PLC</span>
-                    </label>
-
-                    {/* Other Radio */}
-                    <label style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      cursor: 'pointer',
-                      fontSize: '0.88rem',
-                      fontWeight: 700,
-                      color: isOther ? '#d97706' : '#374151'
-                    }}>
-                      <input
-                        type="radio"
-                        name="facialCategoryType"
-                        value="Other"
-                        checked={isOther && !isPlc}
-                        onChange={() => {
-                          setIsPlc(false);
-                          setIsOther(true);
-                        }}
-                        style={{
-                          width: '18px',
-                          height: '18px',
-                          cursor: 'pointer',
-                          accentColor: '#d97706'
-                        }}
-                      />
-                      <span>Other</span>
-                    </label>
-
                   </div>
 
                 </div>
@@ -1388,10 +1385,10 @@ export default function FacialPage() {
                     </div>
                   </div>
 
-                  {/* Doctor */}
+                  {/* Employee */}
                   <div>
                     <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '5px' }}>
-                      Doctor
+                      Employee
                     </label>
                     {doctors.length > 0 ? (
                       <select
@@ -1410,9 +1407,9 @@ export default function FacialPage() {
                           cursor: 'pointer'
                         }}
                       >
-                        <option value="">Select Doctor / Practitioner...</option>
+                        <option value="">Select Employee...</option>
                         {doctors.map(d => (
-                          <option key={d.id} value={d.id}>{d.name} ({d.specialization})</option>
+                          <option key={d.id} value={d.id}>{d.name}</option>
                         ))}
                       </select>
                     ) : (
@@ -1420,7 +1417,7 @@ export default function FacialPage() {
                         type="text"
                         value={doctorName}
                         onChange={e => setDoctorName(e.target.value)}
-                        placeholder="Attending Doctor / Aesthetician..."
+                        placeholder="Attending Employee..."
                         style={{
                           width: '100%',
                           boxSizing: 'border-box',
@@ -1800,33 +1797,83 @@ export default function FacialPage() {
                 </div>
               </div>
 
-              {/* Date Filters & Export */}
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <input
-                  type="date"
-                  value={filterDateFrom}
-                  onChange={e => setFilterDateFrom(e.target.value)}
+              {/* Date Filters (Max 1 Month: Current Month, Last Month, or Custom Current Month Only) & Export */}
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <select
+                  value={dateRangeMode}
+                  onChange={e => {
+                    const mode = e.target.value as 'this_month' | 'last_month' | 'custom';
+                    setDateRangeMode(mode);
+                    if (mode === 'this_month') {
+                      setFilterDateFrom(currentMonthBounds.start);
+                      setFilterDateTo(currentMonthBounds.end);
+                    } else if (mode === 'last_month') {
+                      setFilterDateFrom(lastMonthBounds.start);
+                      setFilterDateTo(lastMonthBounds.end);
+                    } else {
+                      setFilterDateFrom(currentMonthBounds.start);
+                      setFilterDateTo(currentMonthBounds.end);
+                    }
+                  }}
                   style={{
-                    padding: '6px 8px',
+                    padding: '6px 10px',
                     borderRadius: '6px',
                     border: '1px solid #d1d5db',
-                    fontSize: '0.76rem'
+                    fontSize: '0.76rem',
+                    fontWeight: 600,
+                    background: '#ffffff'
                   }}
-                  title="Date From"
-                />
-                <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>to</span>
-                <input
-                  type="date"
-                  value={filterDateTo}
-                  onChange={e => setFilterDateTo(e.target.value)}
-                  style={{
-                    padding: '6px 8px',
-                    borderRadius: '6px',
-                    border: '1px solid #d1d5db',
-                    fontSize: '0.76rem'
-                  }}
-                  title="Date To"
-                />
+                >
+                  <option value="this_month">Current Month</option>
+                  <option value="last_month">Last Month</option>
+                  <option value="custom">Custom (Current Month Only)</option>
+                </select>
+
+                {dateRangeMode === 'custom' && (
+                  <>
+                    <input
+                      type="date"
+                      value={filterDateFrom}
+                      min={currentMonthBounds.start}
+                      max={currentMonthBounds.end}
+                      onChange={e => {
+                        const v = e.target.value;
+                        if (!v) return;
+                        const clamped = v < currentMonthBounds.start ? currentMonthBounds.start : (v > currentMonthBounds.end ? currentMonthBounds.end : v);
+                        setFilterDateFrom(clamped);
+                        if (filterDateTo && clamped > filterDateTo) setFilterDateTo(clamped);
+                      }}
+                      style={{
+                        padding: '6px 8px',
+                        borderRadius: '6px',
+                        border: '1px solid #d1d5db',
+                        fontSize: '0.76rem'
+                      }}
+                      title="Date From (Current Month Only)"
+                    />
+                    <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>to</span>
+                    <input
+                      type="date"
+                      value={filterDateTo}
+                      min={filterDateFrom || currentMonthBounds.start}
+                      max={currentMonthBounds.end}
+                      onChange={e => {
+                        const v = e.target.value;
+                        if (!v) return;
+                        const clamped = v < currentMonthBounds.start ? currentMonthBounds.start : (v > currentMonthBounds.end ? currentMonthBounds.end : v);
+                        setFilterDateTo(clamped);
+                        if (filterDateFrom && clamped < filterDateFrom) setFilterDateFrom(clamped);
+                      }}
+                      style={{
+                        padding: '6px 8px',
+                        borderRadius: '6px',
+                        border: '1px solid #d1d5db',
+                        fontSize: '0.76rem'
+                      }}
+                      title="Date To (Current Month Only)"
+                    />
+                  </>
+                )}
 
                 <button
                   type="button"

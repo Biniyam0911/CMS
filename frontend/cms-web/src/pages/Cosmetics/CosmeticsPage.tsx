@@ -48,7 +48,7 @@ interface SaleReceipt {
 }
 
 export default function CosmeticsPage() {
-  const [activeTab, setActiveTab] = useState<'sales' | 'stock' | 'register'>('sales');
+  const [activeTab, setActiveTab] = useState<'sales' | 'stock' | 'register' | 'ledger'>('sales');
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
 
   useEffect(() => {
@@ -101,11 +101,12 @@ export default function CosmeticsPage() {
     loadStock();
   }, []);
 
-  // Filtered Stock
+  // Filtered Stock (hide items with 0 stock from Stock tab)
   const filteredStock = useMemo(() => {
-    if (!stockSearch.trim()) return stockItems;
+    const inStock = stockItems.filter(item => Number(item.quantity) > 0);
+    if (!stockSearch.trim()) return inStock;
     const q = stockSearch.toLowerCase();
-    return stockItems.filter(item =>
+    return inStock.filter(item =>
       (item.code || '').toLowerCase().includes(q) ||
       (item.description || '').toLowerCase().includes(q)
     );
@@ -120,24 +121,39 @@ export default function CosmeticsPage() {
     setQuantity(String(item.quantity));
     setMargin(String(item.margin));
     setSellingUnitPriceInput(String(item.sellingUnitPrice));
-    setActiveTab('register');
+    setShowItemModal(true);
+  };
+
+  const handleOpenAddItemModal = () => {
+    setEditingItemId(null);
+    setItemCode('');
+    setItemDescription('');
+    setPurchaseUnitPrice('');
+    setQuantity('');
+    setMargin('1.56');
+    setSellingUnitPriceInput('');
+    setIsOpeningStock(false);
+    setGrvReference('');
+    setShowItemModal(true);
   };
 
   const handleDeleteStockItem = async (item: CosmeticsItem) => {
-    if (!window.confirm(`Are you sure you want to delete stock item ${item.code} - ${item.description}?`)) return;
+    if (!window.confirm(`Hide item ${item.code} - ${item.description} from active items? (Stock ledger and sales history are preserved)`)) return;
     try {
       await api.delete(`/cosmetics/items/${item.id}`);
-      setSuccessToast(`Stock item ${item.code} deleted successfully.`);
+      setSuccessToast(`Item ${item.code} hidden from active list.`);
       loadStock();
     } catch (err: any) {
       console.error('Delete stock item error:', err);
-      setErrorToast(err?.message || 'Failed to delete stock item.');
+      setErrorToast(err?.message || 'Failed to hide stock item.');
     }
   };
 
   // ==========================================
-  // TAB 2: COSMETICS ITEM REGISTRATION (ADD/EDIT STOCK)
+  // TAB 2: COSMETICS ITEM REGISTRATION (ADD/EDIT MODAL)
   // ==========================================
+  const [showItemModal, setShowItemModal] = useState(false);
+  const [itemsSearch, setItemsSearch] = useState('');
   const [editingItemId, setEditingItemId] = useState<number | null>(null);
   const [itemCode, setItemCode] = useState('');
   const [itemDescription, setItemDescription] = useState('');
@@ -145,7 +161,70 @@ export default function CosmeticsPage() {
   const [quantity, setQuantity] = useState<string>('');
   const [margin, setMargin] = useState<string>('1.56');
   const [sellingUnitPriceInput, setSellingUnitPriceInput] = useState<string>('');
+  const [isOpeningStock, setIsOpeningStock] = useState<boolean>(false);
+  const [grvReference, setGrvReference] = useState<string>('');
   const [savingItem, setSavingItem] = useState(false);
+
+  // Restock Modal state
+  const [restockTarget, setRestockTarget] = useState<CosmeticsItem | null>(null);
+  const [restockQty, setRestockQty] = useState<string>('');
+  const [restockPurchasePrice, setRestockPurchasePrice] = useState<string>('');
+  const [restockMargin, setRestockMargin] = useState<string>('1.56');
+  const [restockSellingPrice, setRestockSellingPrice] = useState<string>('');
+  const [restockIsOpening, setRestockIsOpening] = useState<boolean>(false);
+  const [restockRefNo, setRestockRefNo] = useState<string>('');
+  const [restockNotes, setRestockNotes] = useState<string>('');
+  const [restocking, setRestocking] = useState(false);
+
+  // Stock Edit Modal state (from Stock tab)
+  const [stockEditTarget, setStockEditTarget] = useState<CosmeticsItem | null>(null);
+  const [stockEditDescription, setStockEditDescription] = useState<string>('');
+  const [stockEditQty, setStockEditQty] = useState<string>('');
+  const [stockEditPurchasePrice, setStockEditPurchasePrice] = useState<string>('');
+  const [stockEditMargin, setStockEditMargin] = useState<string>('1.56');
+  const [stockEditSellingPrice, setStockEditSellingPrice] = useState<string>('');
+  const [stockEditReason, setStockEditReason] = useState<string>('');
+  const [savingStockEdit, setSavingStockEdit] = useState(false);
+
+  // Reset Stock & Price Modal state (Sales tab)
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetItemId, setResetItemId] = useState<number | ''>('');
+  const [resetQty, setResetQty] = useState<string>('0');
+  const [resetPurchasePrice, setResetPurchasePrice] = useState<string>('0');
+  const [resetSellingPrice, setResetSellingPrice] = useState<string>('0');
+  const [resetNotes, setResetNotes] = useState<string>('');
+  const [resetting, setResetting] = useState(false);
+
+  // Stock Ledger state
+  const [ledgerRows, setLedgerRows] = useState<any[]>([]);
+  const [loadingLedger, setLoadingLedger] = useState(false);
+  const [ledgerItemId, setLedgerItemId] = useState<string>('');
+  const [ledgerTxType, setLedgerTxType] = useState<string>('');
+  const [ledgerSearch, setLedgerSearch] = useState<string>('');
+
+  const loadStockLedger = async () => {
+    setLoadingLedger(true);
+    try {
+      const params: Record<string, string> = {};
+      if (ledgerItemId) params.itemId = ledgerItemId;
+      if (ledgerTxType) params.transactionType = ledgerTxType;
+      if (ledgerSearch.trim()) params.search = ledgerSearch.trim();
+      const res: any = await api.get('/cosmetics/stock-ledger', params);
+      const list = Array.isArray(res) ? res : (res?.data || []);
+      setLedgerRows(list);
+    } catch (err: any) {
+      console.error('Failed to load stock ledger:', err);
+      setErrorToast('Failed to load stock ledger.');
+    } finally {
+      setLoadingLedger(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'ledger') {
+      loadStockLedger();
+    }
+  }, [activeTab, ledgerItemId, ledgerTxType]);
 
   // Auto-calculated fields for Registration (Bi-directional)
   const pPriceNum = parseFloat(purchaseUnitPrice) || 0;
@@ -197,22 +276,19 @@ export default function CosmeticsPage() {
       setErrorToast('Please enter an Item Description.');
       return;
     }
-    if (pPriceNum < 0 || qtyNum <= 0) {
-      setErrorToast('Please enter valid Purchase Unit Price and Quantity.');
-      return;
-    }
 
     setSavingItem(true);
     try {
       const payload = {
         code: itemCode.trim().toUpperCase(),
         description: itemDescription.trim(),
-        purchaseUnitPrice: pPriceNum,
-        quantity: qtyNum,
-        margin: marginNum,
-        sellingUnitPrice: sellingUnitPrice,
-        totalPurchasePrice: totalPurchasePrice,
-        totalSellingPrice: totalSellingPrice
+        purchaseUnitPrice: 0,
+        quantity: 0,
+        margin: 1.0,
+        sellingUnitPrice: 0,
+        totalPurchasePrice: 0,
+        totalSellingPrice: 0,
+        preserveStockAndPrice: true
       };
 
       if (editingItemId) {
@@ -231,15 +307,219 @@ export default function CosmeticsPage() {
       setQuantity('');
       setMargin('1.56');
       setSellingUnitPriceInput('');
+      setIsOpeningStock(false);
+      setGrvReference('');
 
-      // Refresh stock and switch to stock view
+      // Refresh stock and close modal
       await loadStock();
-      setActiveTab('stock');
+      setShowItemModal(false);
     } catch (err: any) {
       console.error('Failed to save item:', err);
       setErrorToast(err?.message || 'Failed to save cosmetics item.');
     } finally {
       setSavingItem(false);
+    }
+  };
+
+  const handleResetAllStockAndPrice = async () => {
+    if (!window.confirm('Are you sure you want to reset ALL items\' Quantity and Unit Prices to 0? This action will be logged in the Stock Ledger.')) return;
+    try {
+      const res: any = await api.post('/cosmetics/items/reset-all-stock-price', {});
+      setSuccessToast(res?.message || res?.data?.message || 'All stock and unit prices reset to 0.');
+      await loadStock();
+      if (activeTab === 'ledger') await loadStockLedger();
+    } catch (err: any) {
+      setErrorToast(err?.message || 'Failed to reset all stock and prices.');
+    }
+  };
+
+  const openRestockModal = async (item: CosmeticsItem) => {
+    setRestockTarget(item);
+    setRestockQty('');
+    setRestockPurchasePrice(String(item.purchaseUnitPrice));
+    setRestockMargin(String(item.margin || 1.56));
+    setRestockSellingPrice(String(item.sellingUnitPrice));
+    setRestockIsOpening(false);
+    setRestockRefNo('GRV-0001');
+    setRestockNotes('');
+    try {
+      const res: any = await api.get('/cosmetics/next-grv');
+      const nextRef = res?.data?.referenceNo ?? res?.referenceNo;
+      if (nextRef) setRestockRefNo(String(nextRef));
+    } catch {
+      // fallback already set
+    }
+  };
+
+  const openStockEditModal = (item: CosmeticsItem) => {
+    setStockEditTarget(item);
+    setStockEditDescription(item.description || '');
+    setStockEditQty(String(item.quantity));
+    setStockEditPurchasePrice(String(item.purchaseUnitPrice));
+    setStockEditMargin(String(item.margin || 1.56));
+    setStockEditSellingPrice(String(item.sellingUnitPrice));
+    setStockEditReason('');
+  };
+
+  const handleStockEditPurchaseChange = (val: string) => {
+    setStockEditPurchasePrice(val);
+    const p = parseFloat(val);
+    const m = parseFloat(stockEditMargin);
+    if (!isNaN(p) && p >= 0 && !isNaN(m) && m > 0) {
+      setStockEditSellingPrice((p * m).toFixed(2));
+    }
+  };
+
+  const handleStockEditMarginChange = (val: string) => {
+    setStockEditMargin(val);
+    const p = parseFloat(stockEditPurchasePrice);
+    const m = parseFloat(val);
+    if (!isNaN(p) && p >= 0 && !isNaN(m) && m > 0) {
+      setStockEditSellingPrice((p * m).toFixed(2));
+    }
+  };
+
+  const handleStockEditSellingChange = (val: string) => {
+    setStockEditSellingPrice(val);
+    const p = parseFloat(stockEditPurchasePrice);
+    const s = parseFloat(val);
+    if (!isNaN(p) && p > 0 && !isNaN(s) && s >= 0) {
+      setStockEditMargin((s / p).toFixed(4));
+    }
+  };
+
+  const handleConfirmStockEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stockEditTarget) return;
+    if (!stockEditDescription.trim()) {
+      setErrorToast('Please enter an Item Description.');
+      return;
+    }
+    if (!stockEditReason.trim()) {
+      setErrorToast('Please enter a Reason for Edit.');
+      return;
+    }
+    const qtyNum = parseFloat(stockEditQty) || 0;
+    const purchaseNum = parseFloat(stockEditPurchasePrice) || 0;
+    const marginNum = parseFloat(stockEditMargin) || 1.0;
+    const sellingNum = parseFloat(stockEditSellingPrice) || 0;
+
+    setSavingStockEdit(true);
+    try {
+      await api.put(`/cosmetics/items/${stockEditTarget.id}`, {
+        code: stockEditTarget.code,
+        description: stockEditDescription.trim(),
+        purchaseUnitPrice: purchaseNum,
+        quantity: qtyNum,
+        margin: marginNum,
+        sellingUnitPrice: sellingNum,
+        totalPurchasePrice: Number((purchaseNum * qtyNum).toFixed(2)),
+        totalSellingPrice: Number((sellingNum * qtyNum).toFixed(2)),
+        notes: stockEditReason.trim(),
+        preserveStockAndPrice: false
+      });
+      setSuccessToast(`Stock for ${stockEditTarget.code} updated and logged to Stock Ledger.`);
+      setStockEditTarget(null);
+      await loadStock();
+      if (activeTab === 'ledger') await loadStockLedger();
+    } catch (err: any) {
+      setErrorToast(err?.message || 'Failed to update stock item.');
+    } finally {
+      setSavingStockEdit(false);
+    }
+  };
+
+  const handleRestockPurchaseChange = (val: string) => {
+    setRestockPurchasePrice(val);
+    const p = parseFloat(val);
+    const m = parseFloat(restockMargin);
+    if (!isNaN(p) && p >= 0 && !isNaN(m) && m > 0) {
+      setRestockSellingPrice((p * m).toFixed(2));
+    }
+  };
+
+  const handleRestockMarginChange = (val: string) => {
+    setRestockMargin(val);
+    const p = parseFloat(restockPurchasePrice);
+    const m = parseFloat(val);
+    if (!isNaN(p) && p >= 0 && !isNaN(m) && m > 0) {
+      setRestockSellingPrice((p * m).toFixed(2));
+    }
+  };
+
+  const handleRestockSellingChange = (val: string) => {
+    setRestockSellingPrice(val);
+    const p = parseFloat(restockPurchasePrice);
+    const s = parseFloat(val);
+    if (!isNaN(p) && p > 0 && !isNaN(s) && s >= 0) {
+      setRestockMargin((s / p).toFixed(4));
+    }
+  };
+
+  const handleConfirmRestock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!restockTarget) return;
+    const qtyNum = parseFloat(restockQty) || 0;
+    if (qtyNum <= 0) {
+      setErrorToast('Please enter a restock quantity greater than 0.');
+      return;
+    }
+    setRestocking(true);
+    try {
+      const res: any = await api.post(`/cosmetics/items/${restockTarget.id}/restock`, {
+        quantity: qtyNum,
+        purchaseUnitPrice: restockPurchasePrice !== '' ? parseFloat(restockPurchasePrice) : null,
+        margin: restockMargin !== '' ? parseFloat(restockMargin) : null,
+        sellingUnitPrice: restockSellingPrice !== '' ? parseFloat(restockSellingPrice) : null,
+        isOpening: restockIsOpening,
+        referenceNo: restockIsOpening ? 'OPENING' : (restockRefNo.trim() || null),
+        notes: restockNotes.trim() || null
+      });
+      setSuccessToast(res?.message || res?.data?.message || `Restocked ${restockTarget.code} successfully.`);
+      setRestockTarget(null);
+      await loadStock();
+      if (activeTab === 'ledger') await loadStockLedger();
+    } catch (err: any) {
+      setErrorToast(err?.message || 'Failed to restock item.');
+    } finally {
+      setRestocking(false);
+    }
+  };
+
+  const openResetStockPriceModal = () => {
+    const preselected = typeof selectedItemId === 'number' ? stockItems.find(i => i.id === selectedItemId) : null;
+    setResetItemId(preselected ? preselected.id : '');
+    setResetQty('0');
+    setResetPurchasePrice('0');
+    setResetSellingPrice('0');
+    setResetNotes('');
+    setShowResetModal(true);
+  };
+
+  const handleConfirmResetStockPrice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetItemId) {
+      setErrorToast('Please select an item to reset.');
+      return;
+    }
+    setResetting(true);
+    try {
+      await api.post('/cosmetics/items/reset-stock-price', {
+        itemId: Number(resetItemId),
+        quantity: parseFloat(resetQty) || 0,
+        purchaseUnitPrice: parseFloat(resetPurchasePrice) || 0,
+        margin: 1.0,
+        sellingUnitPrice: parseFloat(resetSellingPrice) || 0,
+        notes: resetNotes.trim() || 'Stock and price reset from Sales tab'
+      });
+      setSuccessToast('Stock and price reset successfully and logged to Stock Ledger.');
+      setShowResetModal(false);
+      await loadStock();
+      if (activeTab === 'ledger') await loadStockLedger();
+    } catch (err: any) {
+      setErrorToast(err?.message || 'Failed to reset stock and price.');
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -252,7 +532,7 @@ export default function CosmeticsPage() {
   const [saleLastName, setSaleLastName] = useState('');
   const [selectedItemId, setSelectedItemId] = useState<number | ''>('');
   const [saleQty, setSaleQty] = useState('1');
-  const [isPlc, setIsPlc] = useState(true);
+  const [isPlc, setIsPlc] = useState(false);
   const [isOther, setIsOther] = useState(false);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [selectedCartRowId, setSelectedCartRowId] = useState<number | null>(null);
@@ -398,7 +678,7 @@ export default function CosmeticsPage() {
     setSaleLastName('');
     setSelectedItemId('');
     setSaleQty('1');
-    setIsPlc(true);
+    setIsPlc(false);
     setIsOther(false);
     setCartItems([]);
     setSelectedCartRowId(null);
@@ -415,6 +695,10 @@ export default function CosmeticsPage() {
       setErrorToast('Your cart is empty. Please add at least one item.');
       return;
     }
+    if (!isPlc && !isOther) {
+      setErrorToast('Please select PLC or Other category before completing the sale.');
+      return;
+    }
 
     setPaying(true);
     try {
@@ -426,6 +710,7 @@ export default function CosmeticsPage() {
         isPlc: isPlc,
         isOther: isOther,
         totalAmount: cartTotalSum,
+        paymentStatus: payMethod === '4' ? 'Waived' : 'Paid',
         items: cartItems.map(item => ({
           itemId: item.itemId,
           itemCode: item.code,
@@ -452,7 +737,7 @@ export default function CosmeticsPage() {
       };
 
       setReceipt(receiptData);
-      setSuccessToast(`Payment accepted with status Paid! Invoice: ${invNo}`);
+      setSuccessToast(`${payMethod === '4' ? 'Waiver recorded (Status: Waived)' : 'Payment accepted (Status: Paid)'}! Invoice: ${invNo}`);
 
       await logAudit({
         tableName: 'CosmeticsSales',
@@ -504,6 +789,7 @@ export default function CosmeticsPage() {
         isPlc: isPlc,
         isOther: isOther,
         totalAmount: cartTotalSum,
+        paymentStatus: payMethod === '4' ? 'Waived' : 'Paid',
         items: cartItems.map(item => ({
           itemId: item.itemId,
           itemCode: item.code,
@@ -592,7 +878,7 @@ export default function CosmeticsPage() {
       };
 
       setSettledInvoice(settled);
-      setSuccessToast(`Payment of Br ${actualAmount.toFixed(2)} accepted! Invoice: ${billingInvNo}`);
+      setSuccessToast(isFree ? `Waiver confirmed (Status: Waived)! Invoice: ${billingInvNo}` : `Payment of Br ${actualAmount.toFixed(2)} accepted! Invoice: ${billingInvNo}`);
 
       // Clear cart and form (Item 17)
       setCartItems([]);
@@ -603,7 +889,7 @@ export default function CosmeticsPage() {
       setSaleLastName('');
       setSelectedItemId('');
       setSaleQty('1');
-      setIsPlc(true);
+      setIsPlc(false);
       setIsOther(false);
       setPayAmount('');
       setPayReference('');
@@ -820,7 +1106,7 @@ export default function CosmeticsPage() {
               </span>
             </button>
 
-            {/* Tab 3: Cosmetics Item Registration */}
+            {/* Tab 3: Items (Register / Restock) */}
             <button
               role="tab"
               aria-selected={activeTab === 'register'}
@@ -841,14 +1127,31 @@ export default function CosmeticsPage() {
                 gap: '8px'
               }}
             >
-              <span>Cosmetics Item Registration</span>
-              <span
-                onClick={(e) => { e.stopPropagation(); setActiveTab('sales'); }}
-                title="Switch to Cosmetics Sales"
-                style={{ fontSize: '0.75rem', color: '#9ca3af', cursor: 'pointer', padding: '1px 3px' }}
-              >
-                ×
-              </span>
+              <span>Items</span>
+            </button>
+
+            {/* Tab 4: Stock Ledger */}
+            <button
+              role="tab"
+              aria-selected={activeTab === 'ledger'}
+              onClick={() => setActiveTab('ledger')}
+              className={activeTab === 'ledger' ? 'btn-primary' : 'btn-secondary'}
+              style={{
+                borderRadius: '10px',
+                background: 'transparent',
+                border: activeTab === 'ledger' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+                boxShadow: activeTab === 'ledger' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+                color: activeTab === 'ledger' ? '#0284c7' : 'var(--text-secondary, #4b5563)',
+                padding: '7px 16px',
+                fontSize: '0.85rem',
+                fontWeight: activeTab === 'ledger' ? 700 : 600,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px'
+              }}
+            >
+              <span>Stock Ledger</span>
             </button>
           </div>
 
@@ -916,7 +1219,54 @@ export default function CosmeticsPage() {
                 </div>
 
                 <button
-                  onClick={() => setActiveTab('register')}
+                  type="button"
+                  onClick={handleResetAllStockAndPrice}
+                  className="btn-secondary"
+                  style={{
+                    padding: '6px 12px',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    borderColor: '#ef4444',
+                    color: '#b91c1c',
+                    background: '#fef2f2',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <RotateCcw size={14} /> Reset All Unit Price &amp; Stock
+                </button>
+
+                <button
+                  type="button"
+                  onClick={openResetStockPriceModal}
+                  className="btn-secondary"
+                  style={{
+                    padding: '6px 12px',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    borderColor: '#f59e0b',
+                    color: '#b45309',
+                    background: '#fffbeb',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <RefreshCw size={14} /> Reset Stock &amp; Price
+                </button>
+
+                <button
+                  onClick={() => {
+                    if (stockItems.length === 0) {
+                      setErrorToast('Please register an item in the Items tab first.');
+                      setActiveTab('register');
+                      return;
+                    }
+                    openRestockModal(stockItems[0]);
+                  }}
                   className="btn-primary"
                   style={{
                     padding: '6px 12px',
@@ -1003,8 +1353,26 @@ export default function CosmeticsPage() {
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                             <button
                               type="button"
-                              onClick={(e) => { e.stopPropagation(); handleEditStockItem(item); }}
-                              title="Edit Item"
+                              onClick={(e) => { e.stopPropagation(); openRestockModal(item); }}
+                              title="Restock Item (GRV / Opening)"
+                              style={{
+                                background: '#eff6ff',
+                                border: '1px solid #bfdbfe',
+                                borderRadius: '4px',
+                                padding: '5px',
+                                cursor: 'pointer',
+                                color: '#0284c7',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center'
+                              }}
+                            >
+                              <Plus size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); openStockEditModal(item); }}
+                              title="Edit Stock"
                               style={{
                                 background: '#f0fdf4',
                                 border: '1px solid #bbf7d0',
@@ -1077,259 +1445,250 @@ export default function CosmeticsPage() {
         )}
 
         {/* ========================================================================= */}
-        {/* TAB 2: COSMETICS ITEM REGISTRATION (Image 1)                              */}
+        {/* TAB 2: ITEMS LIST + ADD/EDIT DIALOGUE                                    */}
         {/* ========================================================================= */}
         {activeTab === 'register' && (
-          <form onSubmit={handleSaveItem} style={{ padding: '24px 28px' }}>
-            
-            {/* 1. Item Code */}
-            <div style={{ marginBottom: '18px' }}>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                Item Code
-              </label>
-              <input
-                type="text"
-                placeholder="Item Code starts with CS and 2 digit number (e.g. CS01)"
-                value={itemCode}
-                onChange={(e) => setItemCode(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  fontSize: '0.85rem',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '5px',
-                  outline: 'none',
-                  background: '#ffffff'
-                }}
-              />
-            </div>
-
-            {/* 2. Item Description */}
-            <div style={{ marginBottom: '18px' }}>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                Item Description
-              </label>
-              <input
-                type="text"
-                placeholder="Item Description..."
-                value={itemDescription}
-                onChange={(e) => setItemDescription(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  fontSize: '0.85rem',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '5px',
-                  outline: 'none',
-                  background: '#ffffff'
-                }}
-              />
-            </div>
-
-            {/* 3. Purchase Unit Price */}
-            <div style={{ marginBottom: '18px' }}>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                Purchase Unit Price
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                placeholder="Invoice unit price amount..."
-                value={purchaseUnitPrice}
-                onChange={(e) => handlePurchasePriceChange(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  fontSize: '0.85rem',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '5px',
-                  outline: 'none',
-                  background: '#ffffff'
-                }}
-              />
-            </div>
-
-            {/* 4. Quantity */}
-            <div style={{ marginBottom: '18px' }}>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                Quantity
-              </label>
-              <input
-                type="number"
-                step="1"
-                placeholder="Total purchased Quantity"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  fontSize: '0.85rem',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '5px',
-                  outline: 'none',
-                  background: '#ffffff'
-                }}
-              />
-            </div>
-
-            {/* 5. Margin */}
-            <div style={{ marginBottom: '18px' }}>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                Margin
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                placeholder="Profit Margin (e.g. 1.56 means 56%)"
-                value={margin}
-                onChange={(e) => handleMarginChange(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  fontSize: '0.85rem',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '5px',
-                  outline: 'none',
-                  background: '#ffffff'
-                }}
-              />
-            </div>
-
-            {/* 6. Selling Unit Price (Bi-directional) */}
-            <div style={{ marginBottom: '18px' }}>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                Selling Unit Price
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                placeholder="Selling unit price (Calculated or Enter Price)"
-                value={sellingUnitPriceInput !== '' ? sellingUnitPriceInput : (sellingUnitPrice > 0 ? sellingUnitPrice.toFixed(2) : '')}
-                onChange={(e) => handleSellingPriceChange(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  fontSize: '0.85rem',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '5px',
-                  outline: 'none',
-                  background: '#ffffff',
-                  color: '#111827',
-                  fontWeight: 600
-                }}
-              />
-            </div>
-
-            {/* 7. Total Purchase Price (Auto Calculated) */}
-            <div style={{ marginBottom: '18px' }}>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                Total Purchase Price
-              </label>
-              <input
-                type="text"
-                readOnly
-                placeholder="Total Invoice Amount (Automatically Calculated)"
-                value={totalPurchasePrice > 0 ? totalPurchasePrice.toFixed(2) : ''}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  fontSize: '0.85rem',
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '5px',
-                  background: '#f9fafb',
-                  color: '#111827',
-                  fontWeight: 600
-                }}
-              />
-            </div>
-
-            {/* 8. Total Selling Price (Auto Calculated) */}
-            <div style={{ marginBottom: '28px' }}>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                Total Selling Price
-              </label>
-              <input
-                type="text"
-                readOnly
-                placeholder="Total Revenue (Automatically Calculated)"
-                value={totalSellingPrice > 0 ? totalSellingPrice.toFixed(2) : ''}
-                style={{
-                  width: '100%',
-                  padding: '9px 12px',
-                  fontSize: '0.85rem',
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '5px',
-                  background: '#f9fafb',
-                  color: '#111827',
-                  fontWeight: 600
-                }}
-              />
-            </div>
-
-            {/* Save / Update Button (Bottom Right) */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-              {editingItemId && (
+          <div style={{ padding: '16px 20px' }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '10px',
+              marginBottom: '14px'
+            }}>
+              <div>
+                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>Cosmetics Items</h3>
+                <p style={{ fontSize: '0.78rem', color: '#64748b', margin: '2px 0 0' }}>
+                  Register new items, edit descriptions/prices (Item Code is locked on update), or hide discontinued items without affecting Stock Ledger or Sales Reports.
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    type="text"
+                    placeholder="Search Code or Description..."
+                    value={itemsSearch}
+                    onChange={(e) => setItemsSearch(e.target.value)}
+                    style={{
+                      padding: '6px 28px 6px 10px',
+                      fontSize: '0.82rem',
+                      border: '1px solid #d1d5db',
+                      borderRadius: '6px',
+                      width: '220px',
+                      outline: 'none'
+                    }}
+                  />
+                  <Search size={14} style={{ position: 'absolute', right: '9px', top: '9px', color: '#9ca3af' }} />
+                </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setEditingItemId(null);
-                    setItemCode('');
-                    setItemDescription('');
-                    setPurchaseUnitPrice('');
-                    setQuantity('');
-                    setMargin('1.56');
-                    setSellingUnitPriceInput('');
-                  }}
-                  className="btn-secondary"
-                  style={{
-                    padding: '9px 24px',
-                    fontSize: '0.88rem'
-                  }}
+                  onClick={handleOpenAddItemModal}
+                  className="btn-primary"
+                  style={{ padding: '7px 14px', fontSize: '0.82rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  Cancel Edit
+                  <Plus size={15} /> Add Item
                 </button>
-              )}
-              <button
-                type="submit"
-                disabled={savingItem}
-                className="btn-primary"
-                style={{
-                  padding: '9px 40px',
-                  fontSize: '0.88rem',
-                  minWidth: '130px',
-                  textAlign: 'center'
-                }}
-              >
-                {savingItem ? 'Saving...' : editingItemId ? 'Update Item' : 'Save'}
-              </button>
+              </div>
             </div>
-          </form>
+
+            <div style={{ overflowX: 'auto', border: '1px solid #e5e7eb', borderRadius: '6px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+                <thead>
+                  <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
+                    <th style={{ padding: '10px 12px', textAlign: 'left' }}>Item Code</th>
+                    <th style={{ padding: '10px 12px', textAlign: 'left' }}>Description</th>
+                    <th style={{ padding: '10px 12px', textAlign: 'center' }}>Registered</th>
+                    <th style={{ padding: '10px 12px', textAlign: 'center', width: '110px' }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loadingStock ? (
+                    <tr><td colSpan={4} style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>Loading items...</td></tr>
+                  ) : stockItems.filter(it => {
+                    const q = itemsSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (it.code || '').toLowerCase().includes(q) || (it.description || '').toLowerCase().includes(q);
+                  }).length === 0 ? (
+                    <tr><td colSpan={4} style={{ textAlign: 'center', padding: '32px', color: '#94a3b8' }}>No items found. Click "+ Add Item" to register an item.</td></tr>
+                  ) : (
+                    stockItems
+                      .filter(it => {
+                        const q = itemsSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (it.code || '').toLowerCase().includes(q) || (it.description || '').toLowerCase().includes(q);
+                      })
+                      .map((item, idx) => (
+                        <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9', background: idx % 2 === 0 ? '#ffffff' : '#fafafa' }}>
+                          <td style={{ padding: '9px 12px', fontFamily: 'monospace', fontWeight: 700, color: '#0369a1' }}>{item.code}</td>
+                          <td style={{ padding: '9px 12px', fontWeight: 600, color: '#1e293b' }}>{item.description}</td>
+                          <td style={{ padding: '9px 12px', textAlign: 'center', color: '#64748b', fontSize: '0.8rem' }}>
+                            {item.registrationDate ? String(item.registrationDate).split('T')[0] : '-'}
+                          </td>
+                          <td style={{ padding: '9px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                            <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
+                              <button
+                                type="button"
+                                onClick={() => handleEditStockItem(item)}
+                                title="Edit / Update Item"
+                                style={{
+                                  background: '#f0fdf4',
+                                  border: '1px solid #bbf7d0',
+                                  borderRadius: '4px',
+                                  padding: '5px',
+                                  cursor: 'pointer',
+                                  color: '#16a34a',
+                                  display: 'inline-flex',
+                                  alignItems: 'center'
+                                }}
+                              >
+                                <Pencil size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteStockItem(item)}
+                                title="Delete (Hide from UI)"
+                                style={{
+                                  background: '#fef2f2',
+                                  border: '1px solid #fecaca',
+                                  borderRadius: '4px',
+                                  padding: '5px',
+                                  cursor: 'pointer',
+                                  color: '#dc2626',
+                                  display: 'inline-flex',
+                                  alignItems: 'center'
+                                }}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Add / Edit Item Dialogue Modal */}
+        {showItemModal && (
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 130, padding: '16px' }}>
+            <div className="glass-panel" style={{ width: '100%', maxWidth: '580px', maxHeight: '92vh', overflowY: 'auto', padding: '22px 24px', background: '#ffffff' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                <h3 style={{ fontSize: '1.08rem', fontWeight: 700, margin: 0 }}>
+                  {editingItemId ? `Update Item (${itemCode})` : 'Register New Cosmetics Item'}
+                </h3>
+                <button type="button" onClick={() => setShowItemModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+              </div>
+                <form onSubmit={handleSaveItem}>
+                  {/* 1. Item Code */}
+                  <div style={{ marginBottom: '14px' }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>
+                      Item Code {editingItemId && <span style={{ color: '#64748b', fontWeight: 500 }}>(Locked on update)</span>}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Item Code starts with CS and 2 digit number (e.g. CS01)"
+                      value={itemCode}
+                      readOnly={Boolean(editingItemId)}
+                      disabled={Boolean(editingItemId)}
+                      onChange={(e) => { if (!editingItemId) setItemCode(e.target.value); }}
+                      style={{
+                        width: '100%',
+                        padding: '8px 12px',
+                        fontSize: '0.85rem',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '5px',
+                        outline: 'none',
+                        background: editingItemId ? '#f1f5f9' : '#ffffff',
+                        color: editingItemId ? '#64748b' : '#111827',
+                        cursor: editingItemId ? 'not-allowed' : 'text'
+                      }}
+                    />
+                  </div>
+
+                  {/* 2. Item Description */}
+                  <div style={{ marginBottom: '18px' }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>
+                      Item Description *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Item Description..."
+                      value={itemDescription}
+                      onChange={(e) => setItemDescription(e.target.value)}
+                      style={{ width: '100%', padding: '8px 12px', fontSize: '0.85rem', border: '1px solid #d1d5db', borderRadius: '5px', outline: 'none', background: '#ffffff' }}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                    <button type="button" onClick={() => setShowItemModal(false)} className="btn-secondary" style={{ padding: '8px 18px' }}>
+                      Cancel
+                    </button>
+                    <button type="submit" disabled={savingItem} className="btn-primary" style={{ padding: '8px 24px', fontWeight: 700 }}>
+                      {savingItem ? 'Saving...' : editingItemId ? 'Update Item' : 'Save Item'}
+                    </button>
+                  </div>
+                </form>
+            </div>
+          </div>
         )}
 
         {/* ========================================================================= */}
-        {/* TAB 3: CASH SALES (Image 2)                                               */}
+        {/* ========================================================================= */}
+        {/* TAB 3: CASH SALES (Demographic Removed, Required PLC/Other Dropdown)       */}
         {/* ========================================================================= */}
         {activeTab === 'sales' && (
           <div style={{ padding: '20px 24px' }}>
-            
-            {/* Top Row: Mobile No + Search button */}
+
+            {/* Item, Quantity, Total Price Row */}
             <div style={{
               display: 'grid',
-              gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr',
-              gap: '20px',
-              alignItems: 'end',
+              gridTemplateColumns: isMobile ? '1fr' : '2fr 1fr 1fr',
+              gap: '16px',
               marginBottom: '16px'
             }}>
+              {/* Item Dropdown */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
-                  Mobile No
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>
+                  Item
+                </label>
+                <select
+                  value={selectedItemId}
+                  onChange={(e) => setSelectedItemId(e.target.value ? Number(e.target.value) : '')}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    fontSize: '0.85rem',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '4px',
+                    outline: 'none',
+                    background: '#ffffff'
+                  }}
+                >
+                  <option value="">Select Item...</option>
+                  {stockItems.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.code} - {item.description} (Br {Number(item.sellingUnitPrice).toFixed(2)} | Avail: {item.quantity})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Quantity */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>
+                  Quantity
                 </label>
                 <input
-                  type="text"
-                  placeholder="Enter Mobile No..."
-                  value={saleMobile}
-                  onChange={(e) => setSaleMobile(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSearchClient(); } }}
+                  type="number"
+                  min="1"
+                  step="1"
+                  placeholder="Quantity..."
+                  value={saleQty}
+                  onChange={(e) => setSaleQty(e.target.value)}
                   style={{
                     width: '100%',
                     padding: '8px 12px',
@@ -1341,243 +1700,79 @@ export default function CosmeticsPage() {
                 />
               </div>
 
+              {/* Total Price (Auto Calculated) */}
               <div>
-                <button
-                  type="button"
-                  onClick={handleSearchClient}
-                  disabled={searchingClient}
+                <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>
+                  Total Price
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  placeholder="Auto Calculated"
+                  value={lineTotalPrice > 0 ? `Br ${lineTotalPrice.toFixed(2)}` : ''}
                   style={{
                     width: '100%',
-                    padding: '8px 16px',
-                    background: '#ffffff',
-                    color: '#111827',
-                    border: '1px solid #d1d5db',
-                    borderRadius: '4px',
+                    padding: '8px 12px',
                     fontSize: '0.85rem',
-                    fontWeight: 600,
-                    cursor: searchingClient ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                    textAlign: 'center'
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '4px',
+                    background: '#f9fafb',
+                    color: '#111827',
+                    fontWeight: 600
                   }}
-                  onMouseEnter={(e) => e.currentTarget.style.background = '#f9fafb'}
-                  onMouseLeave={(e) => e.currentTarget.style.background = '#ffffff'}
-                >
-                  {searchingClient ? 'Searching...' : 'Search'}
-                </button>
+                />
               </div>
             </div>
 
-            {/* Two-Column Form Area */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr',
-              gap: '20px',
-              marginBottom: '16px'
-            }}>
-              
-              {/* Left Column */}
-              <div>
-                {/* Firstname */}
-                <div style={{ marginBottom: '14px' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>
-                    Firstname
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Firstname..."
-                    value={saleFirstName}
-                    onChange={(e) => setSaleFirstName(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '8px 12px',
-                      fontSize: '0.85rem',
-                      border: '1px solid #d1d5db',
-                      borderRadius: '4px',
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-
-                {/* LastName */}
-                <div style={{ marginBottom: '14px' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>
-                    LastName
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Lastname..."
-                    value={saleLastName}
-                    onChange={(e) => setSaleLastName(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '8px 12px',
-                      fontSize: '0.85rem',
-                      border: '1px solid #d1d5db',
-                      borderRadius: '4px',
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-
-                {/* Quantity */}
-                <div style={{ marginBottom: '14px' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>
-                    Quantity
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    placeholder="Quantity..."
-                    value={saleQty}
-                    onChange={(e) => setSaleQty(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '8px 12px',
-                      fontSize: '0.85rem',
-                      border: '1px solid #d1d5db',
-                      borderRadius: '4px',
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* Right Column */}
-              <div>
-                {/* Middlename */}
-                <div style={{ marginBottom: '14px' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>
-                    Middlename
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Middlename..."
-                    value={saleMiddleName}
-                    onChange={(e) => setSaleMiddleName(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '8px 12px',
-                      fontSize: '0.85rem',
-                      border: '1px solid #d1d5db',
-                      borderRadius: '4px',
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-
-                {/* Item Dropdown */}
-                <div style={{ marginBottom: '14px' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>
-                    Item
-                  </label>
-                  <select
-                    value={selectedItemId}
-                    onChange={(e) => setSelectedItemId(e.target.value ? Number(e.target.value) : '')}
-                    style={{
-                      width: '100%',
-                      padding: '8px 12px',
-                      fontSize: '0.85rem',
-                      border: '1px solid #d1d5db',
-                      borderRadius: '4px',
-                      outline: 'none',
-                      background: '#ffffff'
-                    }}
-                  >
-                    <option value="">Select Item...</option>
-                    {stockItems.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.code} - {item.description} (Br {Number(item.sellingUnitPrice).toFixed(2)} | Avail: {item.quantity})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Total Price (Auto Calculated) */}
-                <div style={{ marginBottom: '14px' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>
-                    Total Price
-                  </label>
-                  <input
-                    type="text"
-                    readOnly
-                    placeholder="Total Price will be Automatically Calculated."
-                    value={lineTotalPrice > 0 ? `Br ${lineTotalPrice.toFixed(2)}` : ''}
-                    style={{
-                      width: '100%',
-                      padding: '8px 12px',
-                      fontSize: '0.85rem',
-                      border: '1px solid #e5e7eb',
-                      borderRadius: '4px',
-                      background: '#f9fafb',
-                      color: '#111827',
-                      fontWeight: 600
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Checkbox & Action Buttons Row */}
+            {/* Category Dropdown & Action Buttons Row */}
             <div style={{
               display: 'flex',
               justifyContent: 'space-between',
-              alignItems: 'center',
+              alignItems: 'flex-end',
               marginBottom: '16px',
               flexWrap: 'wrap',
               gap: '12px'
             }}>
-              {/* PLC / Other Radio Buttons (Item 12) */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-                <label style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  color: '#374151',
-                  cursor: 'pointer'
-                }}>
-                  <input
-                    type="radio"
-                    name="cosmeticsReportType"
-                    checked={isPlc}
-                    onChange={() => { setIsPlc(true); setIsOther(false); }}
-                    style={{ width: '16px', height: '16px', cursor: 'pointer' }}
-                  />
-                  <span>PLC</span>
+              {/* PLC / Other Required Dropdown */}
+              <div style={{ minWidth: '220px' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#374151', marginBottom: '4px' }}>
+                  Category (PLC / Other) <span style={{ color: '#ef4444' }}>*</span>
                 </label>
-
-                <label style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  color: '#374151',
-                  cursor: 'pointer'
-                }}>
-                  <input
-                    type="radio"
-                    name="cosmeticsReportType"
-                    checked={isOther}
-                    onChange={() => { setIsPlc(false); setIsOther(true); }}
-                    style={{ width: '16px', height: '16px', cursor: 'pointer' }}
-                  />
-                  <span>Other</span>
-                </label>
+                <select
+                  value={isPlc ? 'PLC' : (isOther ? 'OTHER' : '')}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setIsPlc(val === 'PLC');
+                    setIsOther(val === 'OTHER');
+                  }}
+                  required
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    fontSize: '0.85rem',
+                    border: '1px solid #d1d5db',
+                    borderRadius: '4px',
+                    background: '#ffffff',
+                    outline: 'none',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <option value="">-- Select Category (Required) --</option>
+                  <option value="PLC">PLC</option>
+                  <option value="OTHER">Other</option>
+                </select>
               </div>
 
-              {/* Add Item, Remove Item & Clear Buttons (Item 17) */}
-              <div style={{ display: 'flex', gap: '10px' }}>
+              {/* Add Item, Remove Item, Clear Form & Reset Stock & Price Buttons */}
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   onClick={handleAddItemToCart}
                   className="btn-primary"
                   style={{
-                    padding: '8px 24px',
+                    padding: '8px 20px',
                     fontSize: '0.85rem',
-                    minWidth: '110px'
+                    minWidth: '100px'
                   }}
                 >
                   Add Item
@@ -1589,9 +1784,9 @@ export default function CosmeticsPage() {
                   disabled={cartItems.length === 0}
                   className="btn-danger"
                   style={{
-                    padding: '8px 24px',
+                    padding: '8px 20px',
                     fontSize: '0.85rem',
-                    minWidth: '110px',
+                    minWidth: '100px',
                     opacity: cartItems.length === 0 ? 0.6 : 1
                   }}
                 >
@@ -1603,7 +1798,7 @@ export default function CosmeticsPage() {
                   onClick={handleClearSalesForm}
                   className="btn-secondary"
                   style={{
-                    padding: '8px 20px',
+                    padding: '8px 16px',
                     fontSize: '0.85rem',
                     cursor: 'pointer',
                     display: 'flex',
@@ -1616,23 +1811,7 @@ export default function CosmeticsPage() {
               </div>
             </div>
 
-            {/* Cart Table Header Subtitle */}
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '8px',
-              padding: '6px 10px',
-              background: '#f9fafb',
-              borderRadius: '4px'
-            }}>
-              <span style={{ fontSize: '0.8rem', color: '#9ca3af', fontStyle: 'italic' }}>
-                Drag a column header here to group by that column
-              </span>
-              <Search size={14} style={{ color: '#9ca3af' }} />
-            </div>
-
-            {/* Cash Sales Cart Data Grid */}
+            {/* Cash Sales Cart Data Grid (Demographic columns removed) */}
             <div style={{
               overflowX: 'auto',
               border: '1px solid #e5e7eb',
@@ -1644,9 +1823,6 @@ export default function CosmeticsPage() {
                 <thead>
                   <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
                     <th style={{ width: '50px', padding: '9px 12px', textAlign: 'center' }}>ID</th>
-                    <th style={{ padding: '9px 12px', textAlign: 'left' }}>Firstname</th>
-                    <th style={{ padding: '9px 12px', textAlign: 'left' }}>Middlename</th>
-                    <th style={{ padding: '9px 12px', textAlign: 'left' }}>Lastname</th>
                     <th style={{ padding: '9px 12px', textAlign: 'left' }}>Item</th>
                     <th style={{ padding: '9px 12px', textAlign: 'right' }}>Quantity</th>
                     <th style={{ padding: '9px 12px', textAlign: 'right' }}>Unit Price</th>
@@ -1656,7 +1832,7 @@ export default function CosmeticsPage() {
                 <tbody>
                   {cartItems.length === 0 ? (
                     <tr>
-                      <td colSpan={8} style={{ textAlign: 'center', padding: '36px', color: '#9ca3af' }}>
+                      <td colSpan={5} style={{ textAlign: 'center', padding: '36px', color: '#9ca3af' }}>
                         No items added to sale. Select an item, enter quantity, and click "Add Item".
                       </td>
                     </tr>
@@ -1674,9 +1850,6 @@ export default function CosmeticsPage() {
                         <td style={{ padding: '8px 12px', textAlign: 'center', fontWeight: 600, color: '#64748b' }}>
                           {cItem.id}
                         </td>
-                        <td style={{ padding: '8px 12px' }}>{cItem.firstName || '-'}</td>
-                        <td style={{ padding: '8px 12px' }}>{cItem.middleName || '-'}</td>
-                        <td style={{ padding: '8px 12px' }}>{cItem.lastName || '-'}</td>
                         <td style={{ padding: '8px 12px', fontWeight: 600, color: '#0369a1' }}>
                           {cItem.code} - {cItem.description}
                         </td>
@@ -2187,6 +2360,310 @@ export default function CosmeticsPage() {
                 Thank you for choosing {clinicProfile.name}.
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* TAB 4: STOCK LEDGER                                                       */}
+      {/* ========================================================================= */}
+      {activeTab === 'ledger' && (
+        <div className="glass-panel" style={{ padding: '18px', marginTop: '14px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+            <div>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Cosmetics Stock Ledger</h3>
+              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                Audit trail of all Opening balances, GRV purchases, Sales deductions, Adjustments, and Resets.
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <select
+                value={ledgerItemId}
+                onChange={e => setLedgerItemId(e.target.value)}
+                style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '0.8rem', background: '#fff' }}
+              >
+                <option value="">All Items</option>
+                {stockItems.map(it => (
+                  <option key={it.id} value={it.id}>{it.code} - {it.description}</option>
+                ))}
+              </select>
+              <select
+                value={ledgerTxType}
+                onChange={e => setLedgerTxType(e.target.value)}
+                style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '0.8rem', background: '#fff' }}
+              >
+                <option value="">All Types</option>
+                <option value="OPENING">OPENING</option>
+                <option value="GRV">GRV (Purchase)</option>
+                <option value="SALE">SALE</option>
+                <option value="ADJUSTMENT">ADJUSTMENT</option>
+                <option value="RESET">RESET</option>
+              </select>
+              <input
+                type="text"
+                value={ledgerSearch}
+                onChange={e => setLedgerSearch(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') loadStockLedger(); }}
+                placeholder="Search ref, code, notes..."
+                style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #d1d5db', fontSize: '0.8rem', width: '180px' }}
+              />
+              <button type="button" onClick={loadStockLedger} className="btn-secondary" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
+                <RefreshCw size={13} className={loadingLedger ? 'spin' : ''} /> Refresh
+              </button>
+            </div>
+          </div>
+
+          <div style={{ overflowX: 'auto', border: '1px solid #e5e7eb', borderRadius: '6px' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+              <thead>
+                <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#475569', fontWeight: 600 }}>
+                  <th style={{ padding: '9px 12px', textAlign: 'left' }}>Date &amp; Time</th>
+                  <th style={{ padding: '9px 12px', textAlign: 'left' }}>Code</th>
+                  <th style={{ padding: '9px 12px', textAlign: 'left' }}>Description</th>
+                  <th style={{ padding: '9px 12px', textAlign: 'left' }}>Type</th>
+                  <th style={{ padding: '9px 12px', textAlign: 'left' }}>Reference #</th>
+                  <th style={{ padding: '9px 12px', textAlign: 'right' }}>Qty Change</th>
+                  <th style={{ padding: '9px 12px', textAlign: 'right' }}>Balance After</th>
+                  <th style={{ padding: '9px 12px', textAlign: 'right' }}>Unit Cost</th>
+                  <th style={{ padding: '9px 12px', textAlign: 'right' }}>Selling Price</th>
+                  <th style={{ padding: '9px 12px', textAlign: 'left' }}>User</th>
+                  <th style={{ padding: '9px 12px', textAlign: 'left' }}>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loadingLedger ? (
+                  <tr><td colSpan={11} style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>Loading stock ledger...</td></tr>
+                ) : ledgerRows.length === 0 ? (
+                  <tr><td colSpan={11} style={{ textAlign: 'center', padding: '24px', color: '#94a3b8' }}>No stock ledger entries found.</td></tr>
+                ) : (
+                  ledgerRows.map((row: any) => {
+                    const chg = Number(row.quantityChange ?? row.QuantityChange ?? 0);
+                    const tx = row.transactionType ?? row.TransactionType ?? '';
+                    return (
+                      <tr key={row.id ?? row.Id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                        <td style={{ padding: '8px 12px', color: '#64748b', whiteSpace: 'nowrap' }}>{row.createdAt ?? row.CreatedAt}</td>
+                        <td style={{ padding: '8px 12px', fontFamily: 'monospace', fontWeight: 700, color: '#0369a1' }}>{row.itemCode ?? row.ItemCode}</td>
+                        <td style={{ padding: '8px 12px', fontWeight: 600 }}>{row.itemDescription ?? row.ItemDescription}</td>
+                        <td style={{ padding: '8px 12px' }}>
+                          <span className={tx === 'SALE' ? 'badge badge-warning' : (tx === 'OPENING' || tx === 'GRV' ? 'badge badge-normal' : 'badge badge-info')}>
+                            {tx}
+                          </span>
+                        </td>
+                        <td style={{ padding: '8px 12px', fontFamily: 'monospace', fontSize: '0.78rem' }}>{row.referenceNo ?? row.ReferenceNo ?? '—'}</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700, color: chg >= 0 ? '#059669' : '#dc2626' }}>
+                          {chg >= 0 ? `+${chg.toFixed(2)}` : chg.toFixed(2)}
+                        </td>
+                        <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700 }}>{Number(row.balanceAfter ?? row.BalanceAfter ?? 0).toFixed(2)}</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'monospace' }}>Br {Number(row.unitCost ?? row.UnitCost ?? 0).toFixed(2)}</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'monospace' }}>Br {Number(row.sellingUnitPrice ?? row.SellingUnitPrice ?? 0).toFixed(2)}</td>
+                        <td style={{ padding: '8px 12px', color: '#64748b' }}>{row.createdByName ?? row.CreatedByName ?? 'System'}</td>
+                        <td style={{ padding: '8px 12px', color: '#64748b', fontSize: '0.78rem' }}>{row.notes ?? row.Notes ?? '—'}</td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Restock Modal (Opening vs GRV Purchase) */}
+      {restockTarget && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 120, padding: '16px' }}>
+          <div className="glass-panel" style={{ width: '100%', maxWidth: '460px', padding: '22px', background: '#ffffff' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Restock Item — {restockTarget.code}</h3>
+              <button type="button" onClick={() => setRestockTarget(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+            </div>
+            <div style={{ fontSize: '0.82rem', color: '#475569', marginBottom: '12px' }}>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px', color: '#334155' }}>Select Item *</label>
+              <select
+                value={restockTarget.id}
+                onChange={e => {
+                  const found = stockItems.find(it => it.id === Number(e.target.value));
+                  if (found) openRestockModal(found);
+                }}
+                style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db', background: '#fff', fontWeight: 600, marginBottom: '6px' }}
+              >
+                {stockItems.map(it => (
+                  <option key={it.id} value={it.id}>{it.code} - {it.description} (Current: {it.quantity})</option>
+                ))}
+              </select>
+            </div>
+            <form onSubmit={handleConfirmRestock} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Restock Quantity *</label>
+                <input type="number" step="0.01" min="0.01" required value={restockQty} onChange={e => setRestockQty(e.target.value)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }} />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Purchase Unit Price</label>
+                  <input type="number" step="0.01" min="0" value={restockPurchasePrice} onChange={e => handleRestockPurchaseChange(e.target.value)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Margin</label>
+                  <input type="number" step="0.0001" min="0" value={restockMargin} onChange={e => handleRestockMarginChange(e.target.value)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Selling Unit Price</label>
+                  <input type="number" step="0.01" min="0" value={restockSellingPrice} onChange={e => handleRestockSellingChange(e.target.value)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }} />
+                </div>
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', fontWeight: 700, cursor: 'pointer', padding: '8px 10px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                <input type="checkbox" checked={restockIsOpening} onChange={e => setRestockIsOpening(e.target.checked)} style={{ width: '16px', height: '16px' }} />
+                <span>Is Opening</span>
+                <span style={{ fontSize: '0.74rem', fontWeight: 500, color: '#64748b' }}>
+                  ({restockIsOpening ? 'OPENING' : 'GRV Purchase'})
+                </span>
+              </label>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>
+                  GRV Reference #
+                </label>
+                <input
+                  type="text"
+                  value={restockIsOpening ? 'OPENING' : restockRefNo}
+                  disabled={restockIsOpening}
+                  readOnly={restockIsOpening}
+                  onChange={e => {
+                    if (!restockIsOpening) {
+                      const v = e.target.value;
+                      setRestockRefNo(v.startsWith('GRV-') ? v : `GRV-${v.replace(/^GRV-?/i, '')}`);
+                    }
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    border: '1px solid #d1d5db',
+                    fontFamily: 'monospace',
+                    fontWeight: 600,
+                    background: restockIsOpening ? '#f1f5f9' : '#ffffff',
+                    color: restockIsOpening ? '#64748b' : '#111827',
+                    cursor: restockIsOpening ? 'not-allowed' : 'text'
+                  }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Notes</label>
+                <input type="text" placeholder="Optional notes..." value={restockNotes} onChange={e => setRestockNotes(e.target.value)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
+                <button type="button" onClick={() => setRestockTarget(null)} className="btn-secondary">Cancel</button>
+                <button type="submit" className="btn-primary" disabled={restocking}>{restocking ? 'Saving...' : 'Confirm Restock'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Stock Edit Modal (with Quantity, Prices, Margin, and Reason for Edit) */}
+      {stockEditTarget && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 120, padding: '16px' }}>
+          <div className="glass-panel" style={{ width: '100%', maxWidth: '500px', padding: '22px', background: '#ffffff' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Edit Stock — {stockEditTarget.code}</h3>
+              <button type="button" onClick={() => setStockEditTarget(null)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+            </div>
+            <form onSubmit={handleConfirmStockEdit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Description *</label>
+                <input
+                  type="text"
+                  required
+                  value={stockEditDescription}
+                  onChange={e => setStockEditDescription(e.target.value)}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }}
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Quantity *</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  required
+                  value={stockEditQty}
+                  onChange={e => setStockEditQty(e.target.value)}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Purchase Unit Price</label>
+                  <input type="number" step="0.01" min="0" value={stockEditPurchasePrice} onChange={e => handleStockEditPurchaseChange(e.target.value)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Margin</label>
+                  <input type="number" step="0.0001" min="0" value={stockEditMargin} onChange={e => handleStockEditMarginChange(e.target.value)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Selling Unit Price</label>
+                  <input type="number" step="0.01" min="0" value={stockEditSellingPrice} onChange={e => handleStockEditSellingChange(e.target.value)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }} />
+                </div>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Reason for Edit *</label>
+                <textarea
+                  rows={2}
+                  required
+                  placeholder="Enter reason for stock adjustment..."
+                  value={stockEditReason}
+                  onChange={e => setStockEditReason(e.target.value)}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db', resize: 'vertical' }}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
+                <button type="button" onClick={() => setStockEditTarget(null)} className="btn-secondary">Cancel</button>
+                <button type="submit" className="btn-primary" disabled={savingStockEdit}>{savingStockEdit ? 'Saving...' : 'Save Adjustment'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reset Stock & Price Modal */}
+      {showResetModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 120, padding: '16px' }}>
+          <div className="glass-panel" style={{ width: '100%', maxWidth: '460px', padding: '22px', background: '#ffffff' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>Reset Stock &amp; Price</h3>
+              <button type="button" onClick={() => setShowResetModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}><X size={18} /></button>
+            </div>
+            <form onSubmit={handleConfirmResetStockPrice} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Item *</label>
+                <select value={resetItemId} onChange={e => setResetItemId(e.target.value ? Number(e.target.value) : '')} required style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }}>
+                  <option value="">Select Item...</option>
+                  {stockItems.map(it => (
+                    <option key={it.id} value={it.id}>{it.code} - {it.description} (Qty: {it.quantity}, Br {Number(it.sellingUnitPrice).toFixed(2)})</option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '4px' }}>New Quantity</label>
+                  <input type="number" step="0.01" min="0" value={resetQty} onChange={e => setResetQty(e.target.value)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '4px' }}>Purchase Price</label>
+                  <input type="number" step="0.01" min="0" value={resetPurchasePrice} onChange={e => setResetPurchasePrice(e.target.value)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, marginBottom: '4px' }}>Selling Price</label>
+                  <input type="number" step="0.01" min="0" value={resetSellingPrice} onChange={e => setResetSellingPrice(e.target.value)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }} />
+                </div>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '4px' }}>Reason / Notes</label>
+                <input type="text" placeholder="Optional reason for reset..." value={resetNotes} onChange={e => setResetNotes(e.target.value)} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #d1d5db' }} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
+                <button type="button" onClick={() => setShowResetModal(false)} className="btn-secondary">Cancel</button>
+                <button type="submit" className="btn-primary" disabled={resetting}>{resetting ? 'Resetting...' : 'Confirm Reset'}</button>
+              </div>
+            </form>
           </div>
         </div>
       )}

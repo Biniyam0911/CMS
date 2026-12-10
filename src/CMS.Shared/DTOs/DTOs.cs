@@ -68,14 +68,17 @@ public record CreatePatientDto(
 public class AppointmentDto
 {
     public int Id { get; set; }
+    public string AppointmentNumber { get; set; } = string.Empty;
     public int PatientId { get; set; }
+    public string PatientMRN { get; set; } = string.Empty;
     public string PatientName { get; set; } = string.Empty;
-    public int DoctorId { get; set; }
+    public int? DoctorId { get; set; }
     public string DoctorName { get; set; } = string.Empty;
     public DateTime SlotDateTime { get; set; }
     public byte DurationMinutes { get; set; }
     public int StatusId { get; set; }
     public string StatusName { get; set; } = string.Empty;
+    public string AppointmentType { get; set; } = "Clinic";
     public string? ReasonForVisit { get; set; }
     public string? Notes { get; set; }
 
@@ -100,7 +103,7 @@ public class AppointmentDto
 }
 
 public record CreateAppointmentDto(
-    byte TenantId, int PatientId, int DoctorId, DateTime SlotDateTime, byte DurationMinutes, string? ReasonForVisit);
+    byte TenantId, int PatientId, int? DoctorId, DateTime SlotDateTime, byte DurationMinutes, string? ReasonForVisit, string? AppointmentType = "Clinic");
 
 public record UpdateAppointmentStatusDto(int StatusId, string? CancelReason = null);
 public record RescheduleAppointmentDto(DateTime NewSlotDateTime, byte DurationMinutes = 30);
