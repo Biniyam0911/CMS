@@ -388,6 +388,11 @@ export default function FacialPage() {
       ? customProcedure.trim() 
       : procedureType.trim();
 
+    if (!mobile.trim()) {
+      setErrorToast('Please enter Mobile Phone number.');
+      return;
+    }
+
     if (!firstName.trim() || !lastName.trim()) {
       setErrorToast('Please enter both Firstname and Lastname.');
       return;
@@ -471,6 +476,11 @@ export default function FacialPage() {
     const activeProcedure = isOther && customProcedure.trim() 
       ? customProcedure.trim() 
       : procedureType.trim();
+
+    if (!mobile.trim()) {
+      setErrorToast('Please enter Mobile Phone number.');
+      return;
+    }
 
     if (!firstName.trim() || !lastName.trim()) {
       setErrorToast('Please enter both Firstname and Lastname.');
@@ -944,6 +954,54 @@ export default function FacialPage() {
                 {/* ---------------- LEFT COLUMN ---------------- */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   
+                  {/* Mobile with Phone Search from previous records (Top & Required) */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '5px' }}>
+                      Mobile Phone (Search &amp; Auto-fill) <span style={{ color: '#ef4444' }}>*</span>
+                    </label>
+                    <div style={{ display: 'flex', gap: '8px' }}>
+                      <input
+                        type="text"
+                        value={mobile}
+                        onChange={e => setMobile(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleSearchPatientByPhone(); } }}
+                        placeholder="Mobile Number..."
+                        required
+                        style={{
+                          flex: 1,
+                          boxSizing: 'border-box',
+                          padding: '9px 12px',
+                          background: '#ffffff',
+                          border: '1px solid #d1d5db',
+                          borderRadius: '6px',
+                          fontSize: '0.85rem',
+                          color: '#111827',
+                          outline: 'none'
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSearchPatientByPhone}
+                        disabled={searchingPhone || !mobile.trim()}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '0 16px',
+                          borderRadius: '6px',
+                          border: '1px solid #cbd5e1',
+                          background: '#f8fafc',
+                          color: '#334155',
+                          fontSize: '0.82rem',
+                          fontWeight: 600,
+                          cursor: searchingPhone || !mobile.trim() ? 'not-allowed' : 'pointer'
+                        }}
+                      >
+                        {searchingPhone ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />} Search
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Firstname */}
                   <div>
                     <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '5px' }}>
@@ -1168,53 +1226,6 @@ export default function FacialPage() {
                         </table>
                       </div>
                     )}
-                  </div>
-
-                  {/* Mobile with Phone Search from previous records */}
-                  <div>
-                    <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#374151', marginBottom: '5px' }}>
-                      Mobile Phone (Search &amp; Auto-fill)
-                    </label>
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <input
-                        type="text"
-                        value={mobile}
-                        onChange={e => setMobile(e.target.value)}
-                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleSearchPatientByPhone(); } }}
-                        placeholder="Mobile Number..."
-                        style={{
-                          flex: 1,
-                          boxSizing: 'border-box',
-                          padding: '9px 12px',
-                          background: '#ffffff',
-                          border: '1px solid #d1d5db',
-                          borderRadius: '6px',
-                          fontSize: '0.85rem',
-                          color: '#111827',
-                          outline: 'none'
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={handleSearchPatientByPhone}
-                        disabled={searchingPhone || !mobile.trim()}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          padding: '0 16px',
-                          borderRadius: '6px',
-                          border: '1px solid #cbd5e1',
-                          background: '#f8fafc',
-                          color: '#334155',
-                          fontSize: '0.82rem',
-                          fontWeight: 600,
-                          cursor: searchingPhone || !mobile.trim() ? 'not-allowed' : 'pointer'
-                        }}
-                      >
-                        {searchingPhone ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />} Search
-                      </button>
-                    </div>
                   </div>
 
                   {/* Required Dropdown: PLC and Other */}

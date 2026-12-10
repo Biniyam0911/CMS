@@ -743,6 +743,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
   // ==========================================
   const [showPrescribeModal, setShowPrescribeModal] = useState(false);
   const [editingPrescriptionId, setEditingPrescriptionId] = useState<number | null>(null);
+  const [recent24hPrescriptions, setRecent24hPrescriptions] = useState<any[]>([]);
   const [showPrescriptionSlipModal, setShowPrescriptionSlipModal] = useState(false);
   const [activePrescriptionSlipItems, setActivePrescriptionSlipItems] = useState<any[]>([]);
   const [prescribeSearch, setPrescribeSearch] = useState('');
@@ -2219,6 +2220,34 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
   // ==========================================
   // DEDICATED PRESCRIBE HANDLERS
   // ==========================================
+  const loadPrescriptionIntoBasket = (rx: any | null) => {
+    if (!rx) {
+      setEditingPrescriptionId(null);
+      setPrescribeBasket([]);
+      return;
+    }
+    const rxId = Number(rx.id || rx.Id || 0);
+    setEditingPrescriptionId(rxId > 0 ? rxId : null);
+    const itemsList = rx.items || rx.Items || [];
+    const loadedItems: typeof prescribeBasket = itemsList.map((it: any, iIdx: number) => {
+      const drugName = it.drugName || it.DrugName || it.instructions || it.Instructions || 'Medication';
+      return {
+        id: `PREV-${rx.id || 0}-${iIdx}-${Date.now()}`,
+        drugId: it.drugId || it.DrugId || undefined,
+        drugName,
+        isCustom: !(it.drugId || it.DrugId),
+        dosage: it.dosage || it.Dosage || '',
+        route: it.route || it.Route || '',
+        frequency: it.frequency || it.Frequency || '',
+        duration: it.durationDays ? `${it.durationDays} Days` : (it.duration || it.Duration || ''),
+        qty: it.quantity || it.Quantity || '',
+        unitPrice: 0,
+        instructions: it.instructions || it.Instructions || drugName
+      };
+    });
+    setPrescribeBasket(loadedItems);
+  };
+
   const openPrescribeModal = () => {
     const nowMs = Date.now();
     const twentyFourHoursMs = 24 * 60 * 60 * 1000;
@@ -2228,36 +2257,12 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
       const dtMs = new Date(rawDt).getTime();
       return !isNaN(dtMs) && (nowMs - dtMs) >= 0 && (nowMs - dtMs) <= twentyFourHoursMs;
     });
+    setRecent24hPrescriptions(recentRxs);
 
     if (recentRxs.length > 0) {
-      const latestRx = recentRxs[0];
-      const rxId = Number(latestRx.id || latestRx.Id || 0);
-      setEditingPrescriptionId(rxId > 0 ? rxId : null);
-
-      const loadedItems: typeof prescribeBasket = [];
-      recentRxs.forEach((rx: any, rIdx: number) => {
-        const itemsList = rx.items || rx.Items || [];
-        itemsList.forEach((it: any, iIdx: number) => {
-          const drugName = it.drugName || it.DrugName || it.instructions || it.Instructions || 'Medication';
-          loadedItems.push({
-            id: `PREV-${rx.id || rIdx}-${iIdx}-${Date.now()}`,
-            drugId: it.drugId || it.DrugId || undefined,
-            drugName,
-            isCustom: !(it.drugId || it.DrugId),
-            dosage: it.dosage || it.Dosage || '',
-            route: it.route || it.Route || '',
-            frequency: it.frequency || it.Frequency || '',
-            duration: it.durationDays ? `${it.durationDays} Days` : (it.duration || it.Duration || ''),
-            qty: it.quantity || it.Quantity || '',
-            unitPrice: 0,
-            instructions: it.instructions || it.Instructions || drugName
-          });
-        });
-      });
-      setPrescribeBasket(loadedItems);
+      loadPrescriptionIntoBasket(recentRxs[0]);
     } else {
-      setEditingPrescriptionId(null);
-      setPrescribeBasket([]);
+      loadPrescriptionIntoBasket(null);
     }
     setShowPrescribeModal(true);
   };
@@ -4795,6 +4800,41 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                       </button>
                     )}
                   </div>
+
+                  {/* 24h Existing vs New Prescription Selector */}
+                  {recent24hPrescriptions.length > 0 && (
+                    <div style={{ padding: '8px 14px', background: '#eff6ff', borderBottom: '1px solid #bfdbfe', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#1e40af', whiteSpace: 'nowrap' }}>
+                        Target:
+                      </label>
+                      <select
+                        value={editingPrescriptionId ? String(editingPrescriptionId) : ''}
+                        onChange={e => {
+                          const val = e.target.value;
+                          if (!val) {
+                            loadPrescriptionIntoBasket(null);
+                          } else {
+                            const found = recent24hPrescriptions.find((r: any) => String(r.id || r.Id) === val);
+                            loadPrescriptionIntoBasket(found || null);
+                          }
+                        }}
+                        style={{ flex: 1, padding: '5px 8px', fontSize: '0.76rem', fontWeight: 600, borderRadius: '6px', border: '1px solid #93c5fd', background: '#ffffff', color: '#1e3a8a' }}
+                      >
+                        {recent24hPrescriptions.map((rx: any) => {
+                          const rxId = rx.id || rx.Id;
+                          const dt = rx.prescribedAt || rx.PrescribedAt || rx.createdAt || rx.CreatedAt;
+                          const timeStr = dt ? new Date(dt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+                          const cnt = (rx.items || rx.Items || []).length;
+                          return (
+                            <option key={rxId} value={String(rxId)}>
+                              Add/Edit Existing Rx #{rxId} ({timeStr} · {cnt} item{cnt === 1 ? '' : 's'})
+                            </option>
+                          );
+                        })}
+                        <option value="">+ Create New Prescription</option>
+                      </select>
+                    </div>
+                  )}
 
                   {/* Printout-Styled Slip Container */}
                   <div style={{ flex: 1, overflowY: 'auto', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>

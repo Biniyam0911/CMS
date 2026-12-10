@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using CMS.Application.Notifications;
 using CMS.Domain.Interfaces;
 using CMS.Shared.DTOs;
 using Dapper;
@@ -11,10 +12,12 @@ namespace CMS.API.Controllers;
 public class FacialController : ControllerBase
 {
     private readonly IDbConnectionFactory _dbFactory;
+    private readonly SmsGatewayService _smsService;
 
-    public FacialController(IDbConnectionFactory dbFactory)
+    public FacialController(IDbConnectionFactory dbFactory, SmsGatewayService smsService)
     {
         _dbFactory = dbFactory;
+        _smsService = smsService;
     }
 
     /// <summary>
@@ -256,6 +259,31 @@ public class FacialController : ControllerBase
             Notes = dto.Notes?.Trim(),
             Status = string.IsNullOrWhiteSpace(dto.Status) ? "Completed" : dto.Status.Trim()
         });
+
+        if (!string.IsNullOrWhiteSpace(dto.Mobile))
+        {
+            try
+            {
+                if (await _smsService.IsAutomationTriggerEnabledAsync(tenantId, "FacialRegistration"))
+                {
+                    string clientName = $"{dto.FirstName.Trim()} {dto.LastName.Trim()}".Trim();
+                    string defaultTpl =
+                        "Hello [CLIENT NAME],\n" +
+                        "Thank you for visiting Huderma Aesthetic & Facial Care!\n" +
+                        "Your facial service ([PROCEDURE]) has been registered.\n" +
+                        "Registration No: [REG NUMBER]\n" +
+                        "We look forward to seeing you glow!\n" +
+                        "Huderma – LOVE YOUR SKIN";
+                    string tpl = await _smsService.GetAutomationTemplateAsync(tenantId, "FacialRegistration", defaultTpl);
+                    string smsBody = tpl
+                        .Replace("[CLIENT NAME]", clientName)
+                        .Replace("[PROCEDURE]", dto.ProcedureType.Trim())
+                        .Replace("[REG NUMBER]", regNo);
+                    await _smsService.SendSmsAsync(tenantId, dto.Mobile.Trim(), smsBody, "FacialRegistration", null);
+                }
+            }
+            catch { /* non-blocking SMS */ }
+        }
 
         return Ok(ApiResponse<object>.Ok(new
         {

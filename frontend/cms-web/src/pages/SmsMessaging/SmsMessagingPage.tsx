@@ -80,12 +80,19 @@ export default function SmsMessagingPage() {
     patientRegistrationEnabled: boolean;
     clinicAppointmentEnabled: boolean;
     facialAppointmentEnabled: boolean;
+    facialRegistrationEnabled: boolean;
+    patientRegistrationTemplate?: string;
+    clinicAppointmentTemplate?: string;
+    facialAppointmentTemplate?: string;
+    facialRegistrationTemplate?: string;
   }>({
     patientRegistrationEnabled: true,
     clinicAppointmentEnabled: true,
-    facialAppointmentEnabled: true
+    facialAppointmentEnabled: true,
+    facialRegistrationEnabled: true
   });
   const [autoTemplates, setAutoTemplates] = useState<any[]>([]);
+  const [editedTemplates, setEditedTemplates] = useState<Record<string, string>>({});
   const [autoMessage, setAutoMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const loadAutomationSettings = async () => {
@@ -97,11 +104,21 @@ export default function SmsMessagingPage() {
         setAutoConfig({
           patientRegistrationEnabled: payload.config.patientRegistrationEnabled ?? true,
           clinicAppointmentEnabled: payload.config.clinicAppointmentEnabled ?? true,
-          facialAppointmentEnabled: payload.config.facialAppointmentEnabled ?? true
+          facialAppointmentEnabled: payload.config.facialAppointmentEnabled ?? true,
+          facialRegistrationEnabled: payload.config.facialRegistrationEnabled ?? true,
+          patientRegistrationTemplate: payload.config.patientRegistrationTemplate ?? '',
+          clinicAppointmentTemplate: payload.config.clinicAppointmentTemplate ?? '',
+          facialAppointmentTemplate: payload.config.facialAppointmentTemplate ?? '',
+          facialRegistrationTemplate: payload.config.facialRegistrationTemplate ?? ''
         });
       }
       if (Array.isArray(payload?.templates)) {
         setAutoTemplates(payload.templates);
+        const map: Record<string, string> = {};
+        payload.templates.forEach((t: any) => {
+          map[t.templateKey || t.key] = t.messageTemplate || '';
+        });
+        setEditedTemplates(map);
       }
     } catch (err) {
       console.error('Failed to load automated SMS settings:', err);
@@ -116,7 +133,10 @@ export default function SmsMessagingPage() {
     }
   }, [activeTab]);
 
-  const handleToggleAutomation = async (key: 'patientRegistrationEnabled' | 'clinicAppointmentEnabled' | 'facialAppointmentEnabled', nextVal: boolean) => {
+  const handleToggleAutomation = async (
+    key: 'patientRegistrationEnabled' | 'clinicAppointmentEnabled' | 'facialAppointmentEnabled' | 'facialRegistrationEnabled',
+    nextVal: boolean
+  ) => {
     const updated = { ...autoConfig, [key]: nextVal };
     setAutoConfig(updated);
     setAutoMessage(null);
@@ -132,6 +152,21 @@ export default function SmsMessagingPage() {
     }
   };
 
+  const handleSaveTemplate = async (templateKey: string, text: string) => {
+    const updated = { ...autoConfig, [templateKey]: text };
+    setAutoConfig(updated);
+    setAutoMessage(null);
+    try {
+      setAutoSaving(true);
+      await api.put('/sms/automation-settings', updated);
+      setAutoMessage({ type: 'success', text: 'Automated SMS template saved successfully.' });
+    } catch (err: any) {
+      setAutoMessage({ type: 'error', text: err?.message || 'Failed to save automated SMS template.' });
+    } finally {
+      setAutoSaving(false);
+    }
+  };
+
   // Audience checkboxes & configurable inputs
   const [includeFrequent, setIncludeFrequent] = useState(false);
   const [minVisitsInput, setMinVisitsInput] = useState<number>(10);
@@ -139,6 +174,7 @@ export default function SmsMessagingPage() {
   const [includeTopPaying, setIncludeTopPaying] = useState(false);
   const [topPayingLimit, setTopPayingLimit] = useState<number>(100);
   const [includeAllCustomers, setIncludeAllCustomers] = useState(false);
+  const [includeFacialCustomers, setIncludeFacialCustomers] = useState(false);
   const [includeLastPatients, setIncludeLastPatients] = useState(false);
   const [lastPatientsLimit, setLastPatientsLimit] = useState<number>(50);
   const [includeSinglePatient, setIncludeSinglePatient] = useState(false);
@@ -153,8 +189,13 @@ export default function SmsMessagingPage() {
   const [allCustomers, setAllCustomers] = useState<AudiencePatient[]>([]);
   const [loadingAllCustomers, setLoadingAllCustomers] = useState(false);
 
+  const [facialCustomers, setFacialCustomers] = useState<AudiencePatient[]>([]);
+  const [loadingFacialCustomers, setLoadingFacialCustomers] = useState(false);
+
   const [lastPatients, setLastPatients] = useState<AudiencePatient[]>([]);
   const [loadingLastPatients, setLoadingLastPatients] = useState(false);
+  const [recipientPage, setRecipientPage] = useState(1);
+  const recipientPageSize = 50;
 
   // Single patient search
   const [patientQuery, setPatientQuery] = useState('');
@@ -252,7 +293,7 @@ export default function SmsMessagingPage() {
         setLoadingFrequent(true);
         const data = await api.get<any[]>('/sms/audiences/frequent-visitors', {
           greaterThan: Math.max(0, Number(minVisitsInput) || 0),
-          limit: Math.max(1, Math.min(1000, Number(frequentLimit) || 100))
+          limit: Math.max(1, Math.min(100000, Number(frequentLimit) || 100))
         });
         setFrequentPatients(mapAudience(data));
       } catch (err) {
@@ -270,7 +311,7 @@ export default function SmsMessagingPage() {
     const timer = setTimeout(async () => {
       try {
         setLoadingTopPaying(true);
-        const limitVal = Math.max(1, Math.min(1000, Number(topPayingLimit) || 100));
+        const limitVal = Math.max(1, Math.min(100000, Number(topPayingLimit) || 100));
         const data = await api.get<any[]>('/sms/audiences/top-paying', { limit: limitVal });
         setTopPayingPatients(mapAudience(data));
       } catch (err) {
@@ -300,13 +341,31 @@ export default function SmsMessagingPage() {
     return () => { active = false; };
   }, [includeAllCustomers]);
 
+  // Fetch Facial Customers
+  useEffect(() => {
+    if (!includeFacialCustomers) return;
+    let active = true;
+    (async () => {
+      try {
+        setLoadingFacialCustomers(true);
+        const data = await api.get<any[]>('/sms/audiences/facial-customers');
+        if (active) setFacialCustomers(mapAudience(data));
+      } catch (err) {
+        console.error('Failed to fetch facial customers:', err);
+      } finally {
+        if (active) setLoadingFacialCustomers(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [includeFacialCustomers]);
+
   // Fetch Last X Patients
   useEffect(() => {
     if (!includeLastPatients) return;
     const timer = setTimeout(async () => {
       try {
         setLoadingLastPatients(true);
-        const limitVal = Math.max(1, Math.min(2000, Number(lastPatientsLimit) || 50));
+        const limitVal = Math.max(1, Math.min(100000, Number(lastPatientsLimit) || 50));
         const data = await api.get<any[]>('/sms/audiences/last-patients', { limit: limitVal });
         setLastPatients(mapAudience(data));
       } catch (err) {
@@ -528,6 +587,19 @@ export default function SmsMessagingPage() {
       }
     }
 
+    if (includeFacialCustomers) {
+      for (const p of facialCustomers) {
+        addRow({
+          key: `facial:${p.primaryPhone}`,
+          phone: p.primaryPhone,
+          patientId: p.patientId || undefined,
+          name: p.patientName,
+          source: 'Facial Customers',
+          detail: `${p.mrn ? p.mrn + ' • ' : ''}${p.metricLabel}`
+        });
+      }
+    }
+
     for (const r of customRows) {
       addRow(r);
     }
@@ -547,9 +619,24 @@ export default function SmsMessagingPage() {
     lastPatientsLimit,
     includeAllCustomers,
     allCustomers,
+    includeFacialCustomers,
+    facialCustomers,
     customRows,
     uncheckedKeys
   ]);
+
+  const totalRecipientPages = Math.max(1, Math.ceil(mergedRecipients.length / recipientPageSize));
+  const safeRecipientPage = Math.min(recipientPage, totalRecipientPages);
+  const pagedRecipients = useMemo(() => {
+    const start = (safeRecipientPage - 1) * recipientPageSize;
+    return mergedRecipients.slice(start, start + recipientPageSize);
+  }, [mergedRecipients, safeRecipientPage, recipientPageSize]);
+
+  useEffect(() => {
+    if (recipientPage > totalRecipientPages) {
+      setRecipientPage(totalRecipientPages);
+    }
+  }, [recipientPage, totalRecipientPages]);
 
   const selectedRecipients = useMemo(
     () => mergedRecipients.filter(r => r.selected),
@@ -713,10 +800,12 @@ export default function SmsMessagingPage() {
               <Loader2 size={20} className="spin" style={{ margin: '0 auto 6px' }} /> Loading automated SMS templates...
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
               {autoTemplates.map((tpl: any) => {
-                const key = tpl.key as 'patientRegistrationEnabled' | 'clinicAppointmentEnabled' | 'facialAppointmentEnabled';
+                const key = tpl.key as 'patientRegistrationEnabled' | 'clinicAppointmentEnabled' | 'facialAppointmentEnabled' | 'facialRegistrationEnabled';
+                const tplKey = (tpl.templateKey || tpl.key) as string;
                 const isEnabled = autoConfig[key];
+                const currentText = editedTemplates[tplKey] ?? tpl.messageTemplate ?? '';
                 return (
                   <div
                     key={tpl.key}
@@ -748,20 +837,34 @@ export default function SmsMessagingPage() {
                     <div style={{ fontSize: '0.72rem', fontWeight: 700, color: isEnabled ? '#059669' : '#dc2626' }}>
                       Status: {isEnabled ? 'ACTIVE (Sending Automatically)' : 'STOPPED (Paused)'}
                     </div>
-                    <pre style={{
-                      margin: 0,
-                      padding: '12px',
-                      borderRadius: '8px',
-                      background: '#ffffff',
-                      border: '1px solid var(--border-color)',
-                      fontSize: '0.76rem',
-                      lineHeight: 1.5,
-                      whiteSpace: 'pre-wrap',
-                      fontFamily: 'inherit',
-                      color: '#1e293b'
-                    }}>
-                      {tpl.messageTemplate}
-                    </pre>
+                    <textarea
+                      rows={7}
+                      value={currentText}
+                      onChange={e => setEditedTemplates(prev => ({ ...prev, [tplKey]: e.target.value }))}
+                      style={{
+                        width: '100%',
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        background: '#ffffff',
+                        border: '1px solid var(--border-color)',
+                        fontSize: '0.76rem',
+                        lineHeight: 1.5,
+                        fontFamily: 'inherit',
+                        color: '#1e293b',
+                        resize: 'vertical'
+                      }}
+                    />
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <button
+                        type="button"
+                        disabled={autoSaving}
+                        onClick={() => handleSaveTemplate(tplKey, currentText)}
+                        className="btn-primary"
+                        style={{ padding: '6px 14px', fontSize: '0.76rem', fontWeight: 700 }}
+                      >
+                        {autoSaving ? 'Saving...' : 'Save Template'}
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -816,7 +919,6 @@ export default function SmsMessagingPage() {
             <input
               type="number"
               min={1}
-              max={1000}
               value={frequentLimit}
               onChange={e => setFrequentLimit(Math.max(1, Number(e.target.value)))}
               style={{ width: '74px', padding: '4px 8px', fontSize: '0.82rem' }}
@@ -862,7 +964,6 @@ export default function SmsMessagingPage() {
             <input
               type="number"
               min={1}
-              max={1000}
               value={topPayingLimit}
               onChange={e => setTopPayingLimit(Math.max(1, Number(e.target.value)))}
               style={{ width: '85px', padding: '4px 8px', fontSize: '0.82rem' }}
@@ -909,7 +1010,6 @@ export default function SmsMessagingPage() {
             <input
               type="number"
               min={1}
-              max={2000}
               value={lastPatientsLimit}
               onChange={e => setLastPatientsLimit(Math.max(1, Number(e.target.value)))}
               style={{ width: '85px', padding: '4px 8px', fontSize: '0.82rem' }}
@@ -952,6 +1052,40 @@ export default function SmsMessagingPage() {
             {includeAllCustomers && (
               <div style={{ marginTop: '6px', fontSize: '0.78rem', color: '#fbbf24', fontWeight: 600 }}>
                 {loadingAllCustomers ? 'Loading...' : `${allCustomers.length} customer(s) loaded`}
+              </div>
+            )}
+          </div>
+        </label>
+
+        {/* Checkbox 5: Facial Customers */}
+        <label
+          className="glass-panel"
+          style={{
+            padding: '16px',
+            cursor: 'pointer',
+            border: includeFacialCustomers ? '1px solid rgba(236,72,153,0.6)' : '1px solid var(--border-color)',
+            background: includeFacialCustomers ? 'rgba(236,72,153,0.08)' : undefined,
+            display: 'flex',
+            gap: '12px',
+            alignItems: 'flex-start'
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={includeFacialCustomers}
+            onChange={e => setIncludeFacialCustomers(e.target.checked)}
+            style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#ec4899' }}
+          />
+          <div style={{ flex: 1 }}>
+            <div style={{ fontWeight: 700, fontSize: '0.92rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Users size={15} color="#ec4899" /> Facial Customers
+            </div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+              All registered facial aesthetics clients with phone numbers.
+            </div>
+            {includeFacialCustomers && (
+              <div style={{ marginTop: '6px', fontSize: '0.78rem', color: '#ec4899', fontWeight: 600 }}>
+                {loadingFacialCustomers ? 'Loading...' : `${facialCustomers.length} facial customer(s) loaded`}
               </div>
             )}
           </div>
@@ -1130,51 +1264,83 @@ export default function SmsMessagingPage() {
               Check an audience box above, add numbers manually, or import from Excel to populate recipients.
             </div>
           ) : (
-            <div style={{ maxHeight: '340px', overflowY: 'auto', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px solid var(--border-color)', textAlign: 'left', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    <th style={{ padding: '8px 10px', width: '32px' }}>Use</th>
-                    <th style={{ padding: '8px 10px', width: '40px' }}>#</th>
-                    <th style={{ padding: '8px 10px' }}>Phone Number</th>
-                    <th style={{ padding: '8px 10px' }}>Recipient</th>
-                    <th style={{ padding: '8px 10px', textAlign: 'right' }}></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {mergedRecipients.map((row, idx) => (
-                    <tr key={row.key} style={{ borderBottom: '1px solid var(--border-color)', fontSize: '0.82rem' }}>
-                      <td style={{ padding: '8px 10px' }}>
-                        <input
-                          type="checkbox"
-                          checked={row.selected}
-                          onChange={() => toggleRowSelection(row.key)}
-                          style={{ accentColor: '#06b6d4' }}
-                        />
-                      </td>
-                      <td style={{ padding: '8px 10px', color: 'var(--text-muted)', fontWeight: 600 }}>{idx + 1}</td>
-                      <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontWeight: 600 }}>{row.phone}</td>
-                      <td style={{ padding: '8px 10px' }}>
-                        <div style={{ fontWeight: 600 }}>{row.name}</div>
-                        {row.detail && <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{row.detail}</div>}
-                      </td>
-                      <td style={{ padding: '8px 10px', textAlign: 'right' }}>
-                        {(row.source === 'Manual' || row.source === 'Excel Import') && (
-                          <button
-                            type="button"
-                            onClick={() => removeCustomRow(row.key)}
-                            style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer' }}
-                            title="Remove"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                      </td>
+            <>
+              <div style={{ maxHeight: '340px', overflowY: 'auto', border: '1px solid var(--border-color)', borderRadius: '8px' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid var(--border-color)', textAlign: 'left', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      <th style={{ padding: '8px 10px', width: '32px' }}>Use</th>
+                      <th style={{ padding: '8px 10px', width: '50px' }}>#</th>
+                      <th style={{ padding: '8px 10px' }}>Phone Number</th>
+                      <th style={{ padding: '8px 10px' }}>Recipient</th>
+                      <th style={{ padding: '8px 10px', textAlign: 'right' }}></th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {pagedRecipients.map((row, idx) => (
+                      <tr key={row.key} style={{ borderBottom: '1px solid var(--border-color)', fontSize: '0.82rem' }}>
+                        <td style={{ padding: '8px 10px' }}>
+                          <input
+                            type="checkbox"
+                            checked={row.selected}
+                            onChange={() => toggleRowSelection(row.key)}
+                            style={{ accentColor: '#06b6d4' }}
+                          />
+                        </td>
+                        <td style={{ padding: '8px 10px', color: 'var(--text-muted)', fontWeight: 600 }}>
+                          {(safeRecipientPage - 1) * recipientPageSize + idx + 1}
+                        </td>
+                        <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontWeight: 600 }}>{row.phone}</td>
+                        <td style={{ padding: '8px 10px' }}>
+                          <div style={{ fontWeight: 600 }}>{row.name}</div>
+                          {row.detail && <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{row.detail}</div>}
+                        </td>
+                        <td style={{ padding: '8px 10px', textAlign: 'right' }}>
+                          {(row.source === 'Manual' || row.source === 'Excel Import') && (
+                            <button
+                              type="button"
+                              onClick={() => removeCustomRow(row.key)}
+                              style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer' }}
+                              title="Remove"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {totalRecipientPages > 1 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  <span>
+                    Showing {(safeRecipientPage - 1) * recipientPageSize + 1}–{Math.min(safeRecipientPage * recipientPageSize, mergedRecipients.length)} of {mergedRecipients.length}
+                  </span>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={safeRecipientPage <= 1}
+                      onClick={() => setRecipientPage(p => Math.max(1, p - 1))}
+                      style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                    >
+                      Prev
+                    </button>
+                    <span style={{ fontWeight: 600 }}>Page {safeRecipientPage} / {totalRecipientPages}</span>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={safeRecipientPage >= totalRecipientPages}
+                      onClick={() => setRecipientPage(p => Math.min(totalRecipientPages, p + 1))}
+                      style={{ padding: '4px 10px', fontSize: '0.75rem' }}
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
 

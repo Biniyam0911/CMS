@@ -450,14 +450,18 @@ public class PatientsController : ControllerBase
         {
             try
             {
-                string welcomeSms =
-                    $"Welcome to Huderma Dermatology & Aesthetic Clinic!\n" +
-                    $"We are delighted to have you with us. Thank you for choosing Huderma for your dermatological and aesthetic care.\n" +
-                    $"Your patient card has been successfully registered.\n" +
-                    $"Your Patient Card Number: {finalMrn}\n" +
-                    $"Please keep this number for future visits and appointments.\n" +
-                    $"We look forward to serving you!\n" +
-                    $"Huderma – LOVE YOUR SKIN";
+                string defaultWelcome =
+                    "Welcome to Huderma Dermatology & Aesthetic Clinic!\n" +
+                    "We are delighted to have you with us. Thank you for choosing Huderma for your dermatological and aesthetic care.\n" +
+                    "Your patient card has been successfully registered.\n" +
+                    "Your Patient Card Number: [CARD NUMBER]\n" +
+                    "Please keep this number for future visits and appointments.\n" +
+                    "We look forward to serving you!\n" +
+                    "Huderma – LOVE YOUR SKIN";
+                string tpl = await _smsService.GetAutomationTemplateAsync(tenantId, "PatientRegistration", defaultWelcome);
+                string welcomeSms = tpl
+                    .Replace("[CARD NUMBER]", finalMrn)
+                    .Replace("[PATIENT NAME]", $"{dto.FirstName} {dto.LastName}".Trim());
 
                 await _smsService.SendSmsAsync(tenantId, dto.PrimaryPhone, welcomeSms, "PatientRegistration", newId);
             }

@@ -242,8 +242,23 @@ public class SmsGatewayService
             "PatientRegistration" => cfg.PatientRegistrationEnabled,
             "ClinicAppointment" => cfg.ClinicAppointmentEnabled,
             "FacialAppointment" => cfg.FacialAppointmentEnabled,
+            "FacialRegistration" => cfg.FacialRegistrationEnabled,
             _ => true
         };
+    }
+
+    public async Task<string> GetAutomationTemplateAsync(byte tenantId, string triggerKey, string defaultTemplate)
+    {
+        var cfg = await GetAutomationSettingsAsync(tenantId);
+        string? custom = triggerKey switch
+        {
+            "PatientRegistration" => cfg.PatientRegistrationTemplate,
+            "ClinicAppointment" => cfg.ClinicAppointmentTemplate,
+            "FacialAppointment" => cfg.FacialAppointmentTemplate,
+            "FacialRegistration" => cfg.FacialRegistrationTemplate,
+            _ => null
+        };
+        return string.IsNullOrWhiteSpace(custom) ? defaultTemplate : custom;
     }
 
     public async Task<long> SendSmsAsync(byte tenantId, string recipientPhone, string message, string triggerEvent = "Manual", int? patientId = null)
@@ -639,7 +654,7 @@ public class SmsGatewayService
             HAVING COUNT(e.Id) > @GreaterThanVisits
             ORDER BY COUNT(e.Id) DESC, p.Id DESC";
 
-        var rows = await conn.QueryAsync<dynamic>(sql, new { TenantId = tenantId, GreaterThanVisits = Math.Max(0, greaterThanVisits), Limit = Math.Clamp(limit, 1, 1000) });
+        var rows = await conn.QueryAsync<dynamic>(sql, new { TenantId = tenantId, GreaterThanVisits = Math.Max(0, greaterThanVisits), Limit = Math.Clamp(limit, 1, 100000) });
         return rows.Select(r => new SmsAudiencePatientDto
         {
             PatientId = (int)r.PatientId,
@@ -672,7 +687,7 @@ public class SmsGatewayService
             HAVING SUM(ISNULL(i.PaidAmount, 0)) > 0
             ORDER BY SUM(ISNULL(i.PaidAmount, 0)) DESC, p.Id DESC";
 
-        var rows = await conn.QueryAsync<dynamic>(sql, new { TenantId = tenantId, Limit = Math.Clamp(limit, 1, 1000) });
+        var rows = await conn.QueryAsync<dynamic>(sql, new { TenantId = tenantId, Limit = Math.Clamp(limit, 1, 100000) });
         return rows.Select(r =>
         {
             decimal paid = Convert.ToDecimal(r.TotalPaid);
@@ -734,7 +749,7 @@ public class SmsGatewayService
               AND LTRIM(RTRIM(p.PrimaryPhone)) <> ''
             ORDER BY p.Id DESC";
 
-        var rows = await conn.QueryAsync<dynamic>(sql, new { TenantId = tenantId, Limit = Math.Clamp(limit, 1, 2000) });
+        var rows = await conn.QueryAsync<dynamic>(sql, new { TenantId = tenantId, Limit = Math.Clamp(limit, 1, 100000) });
         return rows.Select(r =>
         {
             string label = r.LastVisitDate != null
@@ -749,6 +764,34 @@ public class SmsGatewayService
                 MetricValue = 0,
                 MetricLabel = label
             };
+        }).ToList();
+    }
+
+    public async Task<List<SmsAudiencePatientDto>> GetFacialCustomersAsync(byte tenantId)
+    {
+        using var conn = _dbFactory.CreateConnection();
+        var sql = @"
+            SELECT MAX(Id) AS LatestId,
+                   MAX(RegistrationNumber) AS RegNo,
+                   MAX(FullName) AS ClientName,
+                   LTRIM(RTRIM(Mobile)) AS Mobile,
+                   COUNT(1) AS VisitCount
+            FROM dbo.FacialRegistrations WITH (NOLOCK)
+            WHERE TenantId = @TenantId
+              AND Mobile IS NOT NULL
+              AND LTRIM(RTRIM(Mobile)) <> ''
+            GROUP BY LTRIM(RTRIM(Mobile))
+            ORDER BY MAX(Id) DESC";
+
+        var rows = await conn.QueryAsync<dynamic>(sql, new { TenantId = tenantId });
+        return rows.Select(r => new SmsAudiencePatientDto
+        {
+            PatientId = 0,
+            MRN = (string)(r.RegNo ?? ""),
+            PatientName = (string)(r.ClientName ?? "Facial Client"),
+            PrimaryPhone = (string)r.Mobile,
+            MetricValue = Convert.ToDecimal(r.VisitCount),
+            MetricLabel = $"{r.VisitCount} facial visit(s)"
         }).ToList();
     }
 
@@ -834,4 +877,9 @@ public class SmsAutomationSettingsDto
     public bool PatientRegistrationEnabled { get; set; } = true;
     public bool ClinicAppointmentEnabled { get; set; } = true;
     public bool FacialAppointmentEnabled { get; set; } = true;
+    public bool FacialRegistrationEnabled { get; set; } = true;
+    public string? PatientRegistrationTemplate { get; set; }
+    public string? ClinicAppointmentTemplate { get; set; }
+    public string? FacialAppointmentTemplate { get; set; }
+    public string? FacialRegistrationTemplate { get; set; }
 }

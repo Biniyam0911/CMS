@@ -219,6 +219,52 @@ public class SmsController : ControllerBase
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         var cfg = await _smsService.GetAutomationSettingsAsync(tenantId);
+
+        string defaultPatientReg =
+            "Welcome to Huderma Dermatology & Aesthetic Clinic!\n" +
+            "We are delighted to have you with us. Thank you for choosing Huderma for your dermatological and aesthetic care.\n" +
+            "Your patient card has been successfully registered.\n" +
+            "Your Patient Card Number: [CARD NUMBER]\n" +
+            "Please keep this number for future visits and appointments.\n" +
+            "We look forward to serving you!\n" +
+            "Huderma – LOVE YOUR SKIN";
+
+        string defaultClinicAppt =
+            "Hello [PATIENT NAME],\n" +
+            "Thank you for choosing Huderma Dermatology & Aesthetic Clinic.\n" +
+            "Your clinic appointment has been successfully scheduled.\n" +
+            "Appointment Details:\n" +
+            "Patient Name: [PATIENT NAME]\n" +
+            "Card Number: [CARD NUMBER]\n" +
+            "Reason For Visit: [REASON FOR VISIT]\n" +
+            "Date: [DATE]\n" +
+            "Time: [TIME]\n" +
+            "Doctor/Specialist: [DOCTOR NAME]\n" +
+            "We look forward to welcoming you.\n" +
+            "Thank you for trusting Huderma!";
+
+        string defaultFacialAppt =
+            "Hello [CLIENT NAME],\n" +
+            "Thank you for choosing Huderma Aesthetic & Facial Care!\n" +
+            "Your facial appointment has been successfully scheduled.\n" +
+            "Facial Appointment Details:\n" +
+            "Client Name: [CLIENT NAME]\n" +
+            "Card Number: AP-[XXXX]\n" +
+            "Treatment / Service: [REASON FOR VISIT]\n" +
+            "Date: [DATE]\n" +
+            "Time: [TIME]\n" +
+            "Specialist: [DOCTOR NAME]\n" +
+            "We look forward to pampering you at Huderma!\n" +
+            "Huderma – LOVE YOUR SKIN";
+
+        string defaultFacialReg =
+            "Hello [CLIENT NAME],\n" +
+            "Thank you for visiting Huderma Aesthetic & Facial Care!\n" +
+            "Your facial service ([PROCEDURE]) has been registered.\n" +
+            "Registration No: [REG NUMBER]\n" +
+            "We look forward to seeing you glow!\n" +
+            "Huderma – LOVE YOUR SKIN";
+
         return Ok(ApiResponse<object>.Ok(new
         {
             config = cfg,
@@ -227,60 +273,42 @@ public class SmsController : ControllerBase
                 new
                 {
                     key = "patientRegistrationEnabled",
+                    templateKey = "patientRegistrationTemplate",
                     trigger = "PatientRegistration",
                     title = "Patient Registration Welcome SMS",
                     description = "Sent automatically when a new patient card is registered.",
                     enabled = cfg.PatientRegistrationEnabled,
-                    messageTemplate =
-                        "Welcome to Huderma Dermatology & Aesthetic Clinic!\n" +
-                        "We are delighted to have you with us. Thank you for choosing Huderma for your dermatological and aesthetic care.\n" +
-                        "Your patient card has been successfully registered.\n" +
-                        "Your Patient Card Number: [CARD NUMBER]\n" +
-                        "Please keep this number for future visits and appointments.\n" +
-                        "We look forward to serving you!\n" +
-                        "Huderma – LOVE YOUR SKIN"
+                    messageTemplate = string.IsNullOrWhiteSpace(cfg.PatientRegistrationTemplate) ? defaultPatientReg : cfg.PatientRegistrationTemplate
                 },
                 new
                 {
                     key = "clinicAppointmentEnabled",
+                    templateKey = "clinicAppointmentTemplate",
                     trigger = "ClinicAppointment",
                     title = "Clinic Appointment Scheduled SMS",
                     description = "Sent automatically when a clinic appointment is held/scheduled.",
                     enabled = cfg.ClinicAppointmentEnabled,
-                    messageTemplate =
-                        "Hello [PATIENT NAME],\n" +
-                        "Thank you for choosing Huderma Dermatology & Aesthetic Clinic.\n" +
-                        "Your clinic appointment has been successfully scheduled.\n" +
-                        "Appointment Details:\n" +
-                        "Patient Name: [PATIENT NAME]\n" +
-                        "Card Number: [CARD NUMBER]\n" +
-                        "Reason For Visit: [REASON FOR VISIT]\n" +
-                        "Date: [DATE]\n" +
-                        "Time: [TIME]\n" +
-                        "Doctor/Specialist: [DOCTOR NAME]\n" +
-                        "We look forward to welcoming you.\n" +
-                        "Thank you for trusting Huderma!"
+                    messageTemplate = string.IsNullOrWhiteSpace(cfg.ClinicAppointmentTemplate) ? defaultClinicAppt : cfg.ClinicAppointmentTemplate
                 },
                 new
                 {
                     key = "facialAppointmentEnabled",
+                    templateKey = "facialAppointmentTemplate",
                     trigger = "FacialAppointment",
                     title = "Facial Appointment Scheduled SMS",
                     description = "Sent automatically when a facial appointment (AP- card) is held/scheduled.",
                     enabled = cfg.FacialAppointmentEnabled,
-                    messageTemplate =
-                        "Hello [CLIENT NAME],\n" +
-                        "Thank you for choosing Huderma Aesthetic & Facial Care!\n" +
-                        "Your facial appointment has been successfully scheduled.\n" +
-                        "Facial Appointment Details:\n" +
-                        "Client Name: [CLIENT NAME]\n" +
-                        "Card Number: AP-[XXXX]\n" +
-                        "Treatment / Service: [REASON FOR VISIT]\n" +
-                        "Date: [DATE]\n" +
-                        "Time: [TIME]\n" +
-                        "Specialist: [DOCTOR NAME]\n" +
-                        "We look forward to pampering you at Huderma!\n" +
-                        "Huderma – LOVE YOUR SKIN"
+                    messageTemplate = string.IsNullOrWhiteSpace(cfg.FacialAppointmentTemplate) ? defaultFacialAppt : cfg.FacialAppointmentTemplate
+                },
+                new
+                {
+                    key = "facialRegistrationEnabled",
+                    templateKey = "facialRegistrationTemplate",
+                    trigger = "FacialRegistration",
+                    title = "Facial Customer Registration SMS",
+                    description = "Sent automatically when a facial customer is registered on the Facial page.",
+                    enabled = cfg.FacialRegistrationEnabled,
+                    messageTemplate = string.IsNullOrWhiteSpace(cfg.FacialRegistrationTemplate) ? defaultFacialReg : cfg.FacialRegistrationTemplate
                 }
             }
         }));
@@ -342,6 +370,14 @@ public class SmsController : ControllerBase
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         var list = await _smsService.GetLastPatientsAsync(tenantId, limit);
+        return Ok(ApiResponse<List<CMS.Application.Notifications.SmsAudiencePatientDto>>.Ok(list));
+    }
+
+    [HttpGet("audiences/facial-customers")]
+    public async Task<IActionResult> GetFacialCustomers()
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        var list = await _smsService.GetFacialCustomersAsync(tenantId);
         return Ok(ApiResponse<List<CMS.Application.Notifications.SmsAudiencePatientDto>>.Ok(list));
     }
 

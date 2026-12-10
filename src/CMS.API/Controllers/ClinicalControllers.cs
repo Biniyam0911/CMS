@@ -176,31 +176,42 @@ public class AppointmentsController : ControllerBase
                     string dateStr = dto.SlotDateTime.ToString("MMM dd, yyyy");
                     string timeStr = dto.SlotDateTime.ToString("hh:mm tt");
 
-                    string smsBody = isFacial
-                        ? $"Hello {patient.PatientName},\n" +
-                          $"Thank you for choosing Huderma Aesthetic & Facial Care!\n" +
-                          $"Your facial appointment has been successfully scheduled.\n" +
-                          $"Facial Appointment Details:\n" +
-                          $"Client Name: {patient.PatientName}\n" +
-                          $"Card Number: {patient.MRN}\n" +
-                          $"Treatment / Service: {reason}\n" +
-                          $"Date: {dateStr}\n" +
-                          $"Time: {timeStr}\n" +
-                          (dto.DoctorId.HasValue && dto.DoctorId.Value > 0 ? $"Specialist: {doctorName}\n" : "") +
-                          $"We look forward to pampering you at Huderma!\n" +
-                          $"Huderma – LOVE YOUR SKIN"
-                        : $"Hello {patient.PatientName},\n" +
-                          $"Thank you for choosing Huderma Dermatology & Aesthetic Clinic.\n" +
-                          $"Your clinic appointment has been successfully scheduled.\n" +
-                          $"Appointment Details:\n" +
-                          $"Patient Name: {patient.PatientName}\n" +
-                          $"Card Number: {patient.MRN}\n" +
-                          $"Reason For Visit: {reason}\n" +
-                          $"Date: {dateStr}\n" +
-                          $"Time: {timeStr}\n" +
-                          (dto.DoctorId.HasValue && dto.DoctorId.Value > 0 ? $"Doctor/Specialist: {doctorName}\n" : "") +
-                          $"We look forward to welcoming you.\n" +
-                          $"Thank you for trusting Huderma!";
+                    string defaultTpl = isFacial
+                        ? "Hello [CLIENT NAME],\n" +
+                          "Thank you for choosing Huderma Aesthetic & Facial Care!\n" +
+                          "Your facial appointment has been successfully scheduled.\n" +
+                          "Facial Appointment Details:\n" +
+                          "Client Name: [CLIENT NAME]\n" +
+                          "Card Number: [CARD NUMBER]\n" +
+                          "Treatment / Service: [REASON FOR VISIT]\n" +
+                          "Date: [DATE]\n" +
+                          "Time: [TIME]\n" +
+                          "Specialist: [DOCTOR NAME]\n" +
+                          "We look forward to pampering you at Huderma!\n" +
+                          "Huderma – LOVE YOUR SKIN"
+                        : "Hello [PATIENT NAME],\n" +
+                          "Thank you for choosing Huderma Dermatology & Aesthetic Clinic.\n" +
+                          "Your clinic appointment has been successfully scheduled.\n" +
+                          "Appointment Details:\n" +
+                          "Patient Name: [PATIENT NAME]\n" +
+                          "Card Number: [CARD NUMBER]\n" +
+                          "Reason For Visit: [REASON FOR VISIT]\n" +
+                          "Date: [DATE]\n" +
+                          "Time: [TIME]\n" +
+                          "Doctor/Specialist: [DOCTOR NAME]\n" +
+                          "We look forward to welcoming you.\n" +
+                          "Thank you for trusting Huderma!";
+
+                    string tpl = await _smsService.GetAutomationTemplateAsync(tenantId, triggerKey, defaultTpl);
+                    string smsBody = tpl
+                        .Replace("[PATIENT NAME]", patient.PatientName)
+                        .Replace("[CLIENT NAME]", patient.PatientName)
+                        .Replace("[CARD NUMBER]", patient.MRN)
+                        .Replace("AP-[XXXX]", patient.MRN)
+                        .Replace("[REASON FOR VISIT]", reason)
+                        .Replace("[DATE]", dateStr)
+                        .Replace("[TIME]", timeStr)
+                        .Replace("[DOCTOR NAME]", doctorName);
 
                     await _smsService.SendSmsAsync(tenantId, patient.PrimaryPhone, smsBody, isFacial ? "FacialAppointmentScheduled" : "AppointmentScheduled", dto.PatientId);
                 }
