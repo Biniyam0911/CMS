@@ -244,6 +244,16 @@ public class AppointmentsController : ControllerBase
     public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateAppointmentStatusDto dto)
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        using (var checkConn = _dbFactory.CreateConnection())
+        {
+            var createdAt = await checkConn.ExecuteScalarAsync<DateTime?>(
+                "SELECT CreatedAt FROM Appointments WITH (NOLOCK) WHERE Id = @Id AND TenantId = @TenantId",
+                new { Id = id, TenantId = tenantId });
+            if (createdAt.HasValue && (DateTime.Now - createdAt.Value).TotalHours > 24)
+            {
+                return BadRequest(ApiResponse<object>.Fail("This appointment is locked because more than 24 hours have passed since it was created."));
+            }
+        }
         var success = await _appointmentService.UpdateAppointmentStatusAsync(tenantId, id, dto.StatusId, dto.CancelReason);
 
         if (success && dto.StatusId == 4)
@@ -293,22 +303,28 @@ public class AppointmentsController : ControllerBase
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
 
-        // Capture old appointment date/details before rescheduling & check conflicts
-        (int PatientId, string PatientName, string? PrimaryPhone, DateTime OldSlotDateTime, string? ReasonForVisit, int? DoctorId, string? AppointmentType) prev = default;
+        // Capture old appointment date/details before rescheduling & check 24h lock + conflicts
+        (int PatientId, string PatientName, string? PrimaryPhone, DateTime OldSlotDateTime, string? ReasonForVisit, int? DoctorId, string? AppointmentType, DateTime CreatedAt) prev = default;
         using (var conn = _dbFactory.CreateConnection())
         {
-            prev = await conn.QueryFirstOrDefaultAsync<(int PatientId, string PatientName, string? PrimaryPhone, DateTime OldSlotDateTime, string? ReasonForVisit, int? DoctorId, string? AppointmentType)>(@"
+            prev = await conn.QueryFirstOrDefaultAsync<(int PatientId, string PatientName, string? PrimaryPhone, DateTime OldSlotDateTime, string? ReasonForVisit, int? DoctorId, string? AppointmentType, DateTime CreatedAt)>(@"
                 SELECT a.PatientId,
                        LTRIM(RTRIM(p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName)) AS PatientName,
                        p.PrimaryPhone,
                        a.SlotDateTime AS OldSlotDateTime,
                        a.ReasonForVisit,
                        a.DoctorId,
-                       ISNULL(a.AppointmentType, 'Clinic') AS AppointmentType
+                       ISNULL(a.AppointmentType, 'Clinic') AS AppointmentType,
+                       a.CreatedAt
                 FROM Appointments a WITH (NOLOCK)
                 JOIN Patients p WITH (NOLOCK) ON p.Id = a.PatientId
                 WHERE a.Id = @AppointmentId AND a.TenantId = @TenantId",
                 new { AppointmentId = id, TenantId = tenantId });
+
+            if (prev.CreatedAt != default && (DateTime.Now - prev.CreatedAt).TotalHours > 24)
+            {
+                return BadRequest(ApiResponse<object>.Fail("This appointment is locked because more than 24 hours have passed since it was created."));
+            }
 
             bool isFacialAppt = string.Equals(prev.AppointmentType, "Facial", StringComparison.OrdinalIgnoreCase);
             if (isFacialAppt)

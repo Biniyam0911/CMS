@@ -81,6 +81,7 @@ public class AppointmentDto
     public string AppointmentType { get; set; } = "Clinic";
     public string? ReasonForVisit { get; set; }
     public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; }
 
     public AppointmentDto() { }
 

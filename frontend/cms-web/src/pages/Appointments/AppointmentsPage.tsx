@@ -31,7 +31,38 @@ interface AppointmentItem {
   statusName: string;
   reasonForVisit?: string;
   notes?: string;
+  createdAt?: string;
 }
+
+const isAppointmentLocked = (appt: AppointmentItem): boolean => {
+  const ref = appt.createdAt || appt.slotDateTime;
+  if (!ref) return false;
+  const ms = new Date(ref).getTime();
+  if (Number.isNaN(ms)) return false;
+  return (Date.now() - ms) > 24 * 60 * 60 * 1000;
+};
+
+const cleanErrorMessage = (err: any, fallback: string): string => {
+  const raw =
+    err?.response?.data?.message ||
+    err?.response?.data?.title ||
+    err?.data?.message ||
+    err?.message ||
+    fallback;
+  if (!raw || typeof raw !== 'string') return fallback;
+  let cleaned = raw
+    .replace(/^Error:\s*/i, '')
+    .replace(/^Request failed with status code \d+\s*/i, '')
+    .replace(/^System\.[A-Za-z0-9_.]+:\s*/i, '')
+    .split(/\r?\n/)[0]
+    .split(/\s+at\s+[A-Z]/)[0]
+    .trim();
+  if (!cleaned) return fallback;
+  if (/duplicate|unique key|cannot insert duplicate/i.test(cleaned)) {
+    return 'A record with these details already exists.';
+  }
+  return cleaned;
+};
 
 const getStatusBadgeClass = (statusId: number, statusName: string) => {
   const name = (statusName || '').toLowerCase();
@@ -79,6 +110,7 @@ export default function AppointmentsPage() {
   const [regMiddleName, setRegMiddleName] = useState<string>('');
   const [regLastName, setRegLastName] = useState<string>('');
   const [regPhone, setRegPhone] = useState<string>('');
+  const [duplicatePhoneMatch, setDuplicatePhoneMatch] = useState<{ name: string; mrn: string } | null>(null);
   const [regDob, setRegDob] = useState<string>('1995-01-01');
   const [regGender, setRegGender] = useState<string>('2');
   const [registeringPatient, setRegisteringPatient] = useState<boolean>(false);
@@ -156,14 +188,15 @@ export default function AppointmentsPage() {
         statusId: a.statusId ?? a.StatusId ?? 1,
         statusName: a.statusName ?? a.StatusName ?? 'Scheduled',
         reasonForVisit: a.reasonForVisit ?? a.ReasonForVisit ?? '',
-        notes: a.notes ?? a.Notes ?? ''
+        notes: a.notes ?? a.Notes ?? '',
+        createdAt: a.createdAt ?? a.CreatedAt ?? ''
       }));
 
       list.sort((a, b) => new Date(a.slotDateTime).getTime() - new Date(b.slotDateTime).getTime());
       setAppointments(list);
     } catch (err: any) {
       console.error('Failed to load appointments:', err);
-      setErrorMsg(err?.message || 'Failed to load appointments.');
+      setErrorMsg(cleanErrorMessage(err, 'Failed to load appointments.'));
       setAppointments([]);
     } finally {
       setLoading(false);
@@ -212,6 +245,7 @@ export default function AppointmentsPage() {
     setRegMiddleName('');
     setRegLastName('');
     setRegPhone('');
+    setDuplicatePhoneMatch(null);
     setRegDob('1995-01-01');
     setRegGender('2');
     setPatientSearch('');
@@ -226,6 +260,41 @@ export default function AppointmentsPage() {
     }
     setShowBookingModal(true);
   };
+
+  useEffect(() => {
+    if (!registerMode) {
+      setDuplicatePhoneMatch(null);
+      return;
+    }
+    const digits = regPhone.replace(/\D/g, '');
+    if (digits.length < 7) {
+      setDuplicatePhoneMatch(null);
+      return;
+    }
+    const tail = digits.slice(-9);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.get<any[]>('/patients', { search: tail, limit: 10 });
+        const rows = Array.isArray(res) ? res : [];
+        const match = rows.find((p: any) => {
+          const pDigits = String(p.primaryPhone ?? p.PrimaryPhone ?? '').replace(/\D/g, '');
+          return pDigits.length >= 7 && (pDigits.endsWith(tail) || tail.endsWith(pDigits.slice(-9)));
+        });
+        if (match) {
+          const fullName = `${match.firstName ?? match.FirstName ?? ''} ${match.lastName ?? match.LastName ?? ''}`.trim();
+          setDuplicatePhoneMatch({
+            name: fullName || 'Existing Patient',
+            mrn: match.mrn ?? match.MRN ?? ''
+          });
+        } else {
+          setDuplicatePhoneMatch(null);
+        }
+      } catch {
+        setDuplicatePhoneMatch(null);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [regPhone, registerMode]);
 
   const registerAndSelectPatient = async (apptMode?: 'Clinic' | 'Facial'): Promise<PatientOption | null> => {
     if (!regFirstName.trim() || !regLastName.trim() || !regPhone.trim()) {
@@ -269,7 +338,7 @@ export default function AppointmentsPage() {
       return created;
     } catch (err: any) {
       console.error('Inline patient registration failed:', err);
-      setBookingError(err?.message || 'Failed to register patient.');
+      setBookingError(cleanErrorMessage(err, 'Failed to register patient.'));
       return null;
     } finally {
       setRegisteringPatient(false);
@@ -314,7 +383,7 @@ export default function AppointmentsPage() {
       }
     } catch (err: any) {
       console.error('Reschedule failed:', err);
-      setRescheduleError(err?.message || 'Failed to reschedule appointment.');
+      setRescheduleError(cleanErrorMessage(err, 'Failed to reschedule appointment.'));
     } finally {
       setRescheduling(false);
     }
@@ -329,8 +398,9 @@ export default function AppointmentsPage() {
         statusId,
         cancelReason: cancelReason ?? null
       });
-    } catch (err) {
+    } catch (err: any) {
       console.warn('Backend appointment status sync error:', err);
+      setErrorMsg(cleanErrorMessage(err, 'Unable to update appointment status.'));
       loadAppointments();
     }
   };
@@ -370,7 +440,7 @@ export default function AppointmentsPage() {
       }
     } catch (err: any) {
       console.error('Booking failed:', err);
-      setBookingError(err?.message || 'Failed to book appointment.');
+      setBookingError(cleanErrorMessage(err, 'Failed to book appointment.'));
     } finally {
       setSubmitting(false);
     }
@@ -548,33 +618,39 @@ export default function AppointmentsPage() {
                   Doctor / Employee: {appt.doctorName || 'Unassigned'}{appt.reasonForVisit ? ` • ${appt.reasonForVisit}` : ''}
                 </div>
                 {appt.statusId !== 4 && (
-                  <div style={{ display: 'flex', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
-                    {appt.statusId !== 3 && (
+                  isAppointmentLocked(appt) ? (
+                    <div style={{ fontSize: '0.74rem', color: '#92400e', background: '#fef3c7', border: '1px solid #f59e0b', padding: '4px 8px', borderRadius: '6px', display: 'inline-block', width: 'fit-content', fontWeight: 600 }}>
+                      Locked (&gt;24h)
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
+                      {appt.statusId !== 3 && (
+                        <button
+                          onClick={() => handleStatusChange(appt.id, 3, 'CheckedIn')}
+                          className="btn-primary"
+                          style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                        >
+                          Check In
+                        </button>
+                      )}
+                      {appt.statusId !== 5 && (
+                        <button
+                          onClick={() => openRescheduleModal(appt)}
+                          className="btn-secondary"
+                          style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                        >
+                          Reschedule
+                        </button>
+                      )}
                       <button
-                        onClick={() => handleStatusChange(appt.id, 3, 'CheckedIn')}
-                        className="btn-primary"
-                        style={{ padding: '5px 10px', fontSize: '0.75rem' }}
-                      >
-                        Check In
-                      </button>
-                    )}
-                    {appt.statusId !== 5 && (
-                      <button
-                        onClick={() => openRescheduleModal(appt)}
+                        onClick={() => handleStatusChange(appt.id, 4, 'Cancelled', 'Clinic / Patient requested cancellation')}
                         className="btn-secondary"
-                        style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                        style={{ padding: '5px 10px', fontSize: '0.75rem', color: '#f87171' }}
                       >
-                        Reschedule
+                        Cancel
                       </button>
-                    )}
-                    <button
-                      onClick={() => handleStatusChange(appt.id, 4, 'Cancelled', 'Clinic / Patient requested cancellation')}
-                      className="btn-secondary"
-                      style={{ padding: '5px 10px', fontSize: '0.75rem', color: '#f87171' }}
-                    >
-                      Cancel
-                    </button>
-                  </div>
+                    </div>
+                  )
                 )}
               </div>
             ))}
@@ -613,39 +689,45 @@ export default function AppointmentsPage() {
                       <span className={getStatusBadgeClass(appt.statusId, appt.statusName)}>{appt.statusName}</span>
                     </td>
                     <td style={{ padding: '12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
-                        {appt.statusId === 3 ? (
-                          <span style={{ fontSize: '0.78rem', color: '#38bdf8', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            <Check size={13} /> Checked In
-                          </span>
-                        ) : appt.statusId !== 4 ? (
-                          <button
-                            onClick={() => handleStatusChange(appt.id, 3, 'CheckedIn')}
-                            className="btn-primary"
-                            style={{ padding: '5px 10px', fontSize: '0.75rem' }}
-                          >
-                            Check In
-                          </button>
-                        ) : null}
-                        {appt.statusId !== 4 && appt.statusId !== 5 && (
-                          <button
-                            onClick={() => openRescheduleModal(appt)}
-                            className="btn-secondary"
-                            style={{ padding: '5px 10px', fontSize: '0.75rem' }}
-                          >
-                            Reschedule
-                          </button>
-                        )}
-                        {appt.statusId !== 4 && (
-                          <button
-                            onClick={() => handleStatusChange(appt.id, 4, 'Cancelled', 'Clinic / Patient requested cancellation')}
-                            className="btn-secondary"
-                            style={{ padding: '5px 10px', fontSize: '0.75rem', color: '#f87171' }}
-                          >
-                            Cancel
-                          </button>
-                        )}
-                      </div>
+                      {isAppointmentLocked(appt) && appt.statusId !== 4 ? (
+                        <span style={{ fontSize: '0.74rem', color: '#92400e', background: '#fef3c7', border: '1px solid #f59e0b', padding: '3px 8px', borderRadius: '6px', fontWeight: 600 }}>
+                          Locked (&gt;24h)
+                        </span>
+                      ) : (
+                        <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
+                          {appt.statusId === 3 ? (
+                            <span style={{ fontSize: '0.78rem', color: '#38bdf8', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <Check size={13} /> Checked In
+                            </span>
+                          ) : appt.statusId !== 4 ? (
+                            <button
+                              onClick={() => handleStatusChange(appt.id, 3, 'CheckedIn')}
+                              className="btn-primary"
+                              style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                            >
+                              Check In
+                            </button>
+                          ) : null}
+                          {appt.statusId !== 4 && appt.statusId !== 5 && (
+                            <button
+                              onClick={() => openRescheduleModal(appt)}
+                              className="btn-secondary"
+                              style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                            >
+                              Reschedule
+                            </button>
+                          )}
+                          {appt.statusId !== 4 && (
+                            <button
+                              onClick={() => handleStatusChange(appt.id, 4, 'Cancelled', 'Clinic / Patient requested cancellation')}
+                              className="btn-secondary"
+                              style={{ padding: '5px 10px', fontSize: '0.75rem', color: '#f87171' }}
+                            >
+                              Cancel
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -767,13 +849,27 @@ export default function AppointmentsPage() {
                       />
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 0.8fr', gap: '8px' }}>
-                      <input
-                        type="tel"
-                        value={regPhone}
-                        onChange={e => setRegPhone(e.target.value)}
-                        placeholder="Phone (+251...) *"
-                        required
-                      />
+                      <div>
+                        <input
+                          type="tel"
+                          value={regPhone}
+                          onChange={e => setRegPhone(e.target.value)}
+                          placeholder="Phone (+251...) *"
+                          required
+                          style={duplicatePhoneMatch ? {
+                            width: '100%',
+                            border: '2px solid #dc2626',
+                            background: '#fef2f2',
+                            color: '#991b1b',
+                            boxShadow: '0 0 0 3px rgba(220,38,38,0.15)'
+                          } : { width: '100%' }}
+                        />
+                        {duplicatePhoneMatch && (
+                          <div style={{ fontSize: '0.72rem', color: '#dc2626', fontWeight: 700, marginTop: '4px' }}>
+                            Phone exists: {duplicatePhoneMatch.name}{duplicatePhoneMatch.mrn ? ` (${duplicatePhoneMatch.mrn})` : ''}
+                          </div>
+                        )}
+                      </div>
                       <input
                         type="date"
                         value={regDob}

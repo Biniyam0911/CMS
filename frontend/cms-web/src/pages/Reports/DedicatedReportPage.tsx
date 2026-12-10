@@ -54,6 +54,12 @@ const REPORT_CONFIGS: Record<string, ReportConfig> = {
     description: 'Summary of clinical minor surgeries, nursing procedures, and diagnostic interventions with revenue yields.',
     icon: <FlaskConical color="#ea580c" size={24} />
   },
+  REPORT_PROCEDURE_OTHER: {
+    title: 'Procedure Other Report',
+    category: 'Clinical Operations',
+    description: 'Itemized non-facial clinical procedures and interventions with category, doctor, and payment status filters.',
+    icon: <Activity color="#0369a1" size={24} />
+  },
   REPORT_FACIAL_PLC: {
     title: 'Facial PLC Report',
     category: 'Facial Aesthetics & Procedures',
@@ -377,8 +383,9 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
         }));
 
         setData(rows);
-      } else if (reportType === 'REPORT_PROCEDURE') {
-        const res = await api.get<any>('/reports/procedures', {
+      } else if (reportType === 'REPORT_PROCEDURE' || reportType === 'REPORT_PROCEDURE_OTHER') {
+        const endpoint = reportType === 'REPORT_PROCEDURE_OTHER' ? '/reports/procedures-other' : '/reports/procedures';
+        const res = await api.get<any>(endpoint, {
           dateFrom,
           dateTo,
           category: selectedCategory !== 'ALL' ? selectedCategory : undefined,
@@ -484,7 +491,7 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
   const exportToCSV = () => {
     if (data.length === 0) return;
     let exportRows = data;
-    if (reportType === 'REPORT_PROCEDURE') {
+    if (reportType === 'REPORT_PROCEDURE' || reportType === 'REPORT_PROCEDURE_OTHER') {
       if (hideProcedurePricing) {
         exportRows = data.map(r => ({
           'Date': r.procedureDate,
@@ -552,7 +559,7 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
   }, [reportType, data]);
 
   const procedureSummary = useMemo(() => {
-    if (reportType !== 'REPORT_PROCEDURE') return null;
+    if (reportType !== 'REPORT_PROCEDURE' && reportType !== 'REPORT_PROCEDURE_OTHER') return null;
     const totalOrders = data.reduce((s, r) => s + (r.quantity || r.orderCount || 1), 0);
     const totalRevenue = data.reduce((s, r) => s + (r.totalRevenue || 0), 0);
     const uniquePatients = new Set(data.map(r => r.mrn).filter(Boolean)).size;
@@ -868,7 +875,7 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
           )}
 
           {/* Procedure Report: Category, Doctor Dropdown & View Mode */}
-          {reportType === 'REPORT_PROCEDURE' && (
+          {(reportType === 'REPORT_PROCEDURE' || reportType === 'REPORT_PROCEDURE_OTHER') && (
             <>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Procedure Category</label>
@@ -1332,7 +1339,7 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
                       <th style={{ textAlign: 'right' }}>Encounter Frequency</th>
                     </>
                   )}
-                  {reportType === 'REPORT_PROCEDURE' && (
+                  {(reportType === 'REPORT_PROCEDURE' || reportType === 'REPORT_PROCEDURE_OTHER') && (
                     <>
                       <th>Date</th>
                       <th>MRN</th>
@@ -1489,7 +1496,7 @@ export default function DedicatedReportPage({ reportType }: DedicatedReportPageP
                   </tr>
                 ))}
 
-                {reportType === 'REPORT_PROCEDURE' && data.map((r, i) => (
+                {(reportType === 'REPORT_PROCEDURE' || reportType === 'REPORT_PROCEDURE_OTHER') && data.map((r, i) => (
                   <tr key={i}>
                     <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>{r.procedureDate}</td>
                     <td style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0284c7', fontSize: '0.82rem' }}>{r.mrn}</td>

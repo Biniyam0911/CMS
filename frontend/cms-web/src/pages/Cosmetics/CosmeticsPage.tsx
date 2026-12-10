@@ -7,6 +7,7 @@ import {
   QrCode, ShieldCheck, Edit, Pencil, RotateCcw
 } from 'lucide-react';
 import { api, logAudit } from '../../api/apiClient';
+import { hasModuleAccess } from '../../utils/permissions';
 
 interface CosmeticsItem {
   id: number;
@@ -47,7 +48,24 @@ interface SaleReceipt {
   items: CartItem[];
 }
 
-export default function CosmeticsPage() {
+export default function CosmeticsPage({ userRoles = [] }: { userRoles?: string[] }) {
+  const effectiveRoles = useMemo(() => {
+    if (Array.isArray(userRoles) && userRoles.length > 0) return userRoles;
+    try {
+      const raw = localStorage.getItem('user');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed?.roles)) return parsed.roles;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  }, [userRoles]);
+
+  const canViewLedger = hasModuleAccess(effectiveRoles, 'COSMETICS_LEDGER');
+  const canManageItems = hasModuleAccess(effectiveRoles, 'COSMETICS_ITEM_MANAGE');
+  const canEditStock = hasModuleAccess(effectiveRoles, 'COSMETICS_STOCK_EDIT');
   const [activeTab, setActiveTab] = useState<'sales' | 'stock' | 'register' | 'ledger'>('sales');
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
 
@@ -1130,29 +1148,31 @@ export default function CosmeticsPage() {
               <span>Items</span>
             </button>
 
-            {/* Tab 4: Stock Ledger */}
-            <button
-              role="tab"
-              aria-selected={activeTab === 'ledger'}
-              onClick={() => setActiveTab('ledger')}
-              className={activeTab === 'ledger' ? 'btn-primary' : 'btn-secondary'}
-              style={{
-                borderRadius: '10px',
-                background: 'transparent',
-                border: activeTab === 'ledger' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
-                boxShadow: activeTab === 'ledger' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
-                color: activeTab === 'ledger' ? '#0284c7' : 'var(--text-secondary, #4b5563)',
-                padding: '7px 16px',
-                fontSize: '0.85rem',
-                fontWeight: activeTab === 'ledger' ? 700 : 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              <span>Stock Ledger</span>
-            </button>
+            {/* Tab 4: Stock Ledger (Admin / RBAC controlled) */}
+            {canViewLedger && (
+              <button
+                role="tab"
+                aria-selected={activeTab === 'ledger'}
+                onClick={() => setActiveTab('ledger')}
+                className={activeTab === 'ledger' ? 'btn-primary' : 'btn-secondary'}
+                style={{
+                  borderRadius: '10px',
+                  background: 'transparent',
+                  border: activeTab === 'ledger' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+                  boxShadow: activeTab === 'ledger' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+                  color: activeTab === 'ledger' ? '#0284c7' : 'var(--text-secondary, #4b5563)',
+                  padding: '7px 16px',
+                  fontSize: '0.85rem',
+                  fontWeight: activeTab === 'ledger' ? 700 : 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px'
+                }}
+              >
+                <span>Stock Ledger</span>
+              </button>
+            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingBottom: '6px' }}>
@@ -1218,45 +1238,49 @@ export default function CosmeticsPage() {
                   <Search size={14} style={{ position: 'absolute', right: '9px', top: '8px', color: '#9ca3af' }} />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleResetAllStockAndPrice}
-                  className="btn-secondary"
-                  style={{
-                    padding: '6px 12px',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    borderColor: '#ef4444',
-                    color: '#b91c1c',
-                    background: '#fef2f2',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}
-                >
-                  <RotateCcw size={14} /> Reset All Unit Price &amp; Stock
-                </button>
+                {canEditStock && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleResetAllStockAndPrice}
+                      className="btn-secondary"
+                      style={{
+                        padding: '6px 12px',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        borderColor: '#ef4444',
+                        color: '#b91c1c',
+                        background: '#fef2f2',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                      }}
+                    >
+                      <RotateCcw size={14} /> Reset All Unit Price &amp; Stock
+                    </button>
 
-                <button
-                  type="button"
-                  onClick={openResetStockPriceModal}
-                  className="btn-secondary"
-                  style={{
-                    padding: '6px 12px',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    borderColor: '#f59e0b',
-                    color: '#b45309',
-                    background: '#fffbeb',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}
-                >
-                  <RefreshCw size={14} /> Reset Stock &amp; Price
-                </button>
+                    <button
+                      type="button"
+                      onClick={openResetStockPriceModal}
+                      className="btn-secondary"
+                      style={{
+                        padding: '6px 12px',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        borderColor: '#f59e0b',
+                        color: '#b45309',
+                        background: '#fffbeb',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                      }}
+                    >
+                      <RefreshCw size={14} /> Reset Stock &amp; Price
+                    </button>
+                  </>
+                )}
 
                 <button
                   onClick={() => {
@@ -1369,24 +1393,26 @@ export default function CosmeticsPage() {
                             >
                               <Plus size={14} />
                             </button>
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); openStockEditModal(item); }}
-                              title="Edit Stock"
-                              style={{
-                                background: '#f0fdf4',
-                                border: '1px solid #bbf7d0',
-                                borderRadius: '4px',
-                                padding: '5px',
-                                cursor: 'pointer',
-                                color: '#16a34a',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center'
-                              }}
-                            >
-                              <Pencil size={14} />
-                            </button>
+                            {canEditStock && (
+                              <button
+                                type="button"
+                                onClick={(e) => { e.stopPropagation(); openStockEditModal(item); }}
+                                title="Edit Stock"
+                                style={{
+                                  background: '#f0fdf4',
+                                  border: '1px solid #bbf7d0',
+                                  borderRadius: '4px',
+                                  padding: '5px',
+                                  cursor: 'pointer',
+                                  color: '#16a34a',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center'
+                                }}
+                              >
+                                <Pencil size={14} />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={(e) => { e.stopPropagation(); handleDeleteStockItem(item); }}
@@ -1526,42 +1552,46 @@ export default function CosmeticsPage() {
                             {item.registrationDate ? String(item.registrationDate).split('T')[0] : '-'}
                           </td>
                           <td style={{ padding: '9px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                            <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
-                              <button
-                                type="button"
-                                onClick={() => handleEditStockItem(item)}
-                                title="Edit / Update Item"
-                                style={{
-                                  background: '#f0fdf4',
-                                  border: '1px solid #bbf7d0',
-                                  borderRadius: '4px',
-                                  padding: '5px',
-                                  cursor: 'pointer',
-                                  color: '#16a34a',
-                                  display: 'inline-flex',
-                                  alignItems: 'center'
-                                }}
-                              >
-                                <Pencil size={14} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteStockItem(item)}
-                                title="Delete (Hide from UI)"
-                                style={{
-                                  background: '#fef2f2',
-                                  border: '1px solid #fecaca',
-                                  borderRadius: '4px',
-                                  padding: '5px',
-                                  cursor: 'pointer',
-                                  color: '#dc2626',
-                                  display: 'inline-flex',
-                                  alignItems: 'center'
-                                }}
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
+                            {canManageItems ? (
+                              <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleEditStockItem(item)}
+                                  title="Edit / Update Item"
+                                  style={{
+                                    background: '#f0fdf4',
+                                    border: '1px solid #bbf7d0',
+                                    borderRadius: '4px',
+                                    padding: '5px',
+                                    cursor: 'pointer',
+                                    color: '#16a34a',
+                                    display: 'inline-flex',
+                                    alignItems: 'center'
+                                  }}
+                                >
+                                  <Pencil size={14} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteStockItem(item)}
+                                  title="Delete (Hide from UI)"
+                                  style={{
+                                    background: '#fef2f2',
+                                    border: '1px solid #fecaca',
+                                    borderRadius: '4px',
+                                    padding: '5px',
+                                    cursor: 'pointer',
+                                    color: '#dc2626',
+                                    display: 'inline-flex',
+                                    alignItems: 'center'
+                                  }}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            ) : (
+                              <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Admin Only</span>
+                            )}
                           </td>
                         </tr>
                       ))
@@ -2367,7 +2397,7 @@ export default function CosmeticsPage() {
       {/* ========================================================================= */}
       {/* TAB 4: STOCK LEDGER                                                       */}
       {/* ========================================================================= */}
-      {activeTab === 'ledger' && (
+      {canViewLedger && activeTab === 'ledger' && (
         <div className="glass-panel" style={{ padding: '18px', marginTop: '14px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
             <div>

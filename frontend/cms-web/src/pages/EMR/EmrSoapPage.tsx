@@ -742,6 +742,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
   // DEDICATED PRESCRIBE MODAL STATE
   // ==========================================
   const [showPrescribeModal, setShowPrescribeModal] = useState(false);
+  const [editingPrescriptionId, setEditingPrescriptionId] = useState<number | null>(null);
   const [showPrescriptionSlipModal, setShowPrescriptionSlipModal] = useState(false);
   const [activePrescriptionSlipItems, setActivePrescriptionSlipItems] = useState<any[]>([]);
   const [prescribeSearch, setPrescribeSearch] = useState('');
@@ -2218,6 +2219,49 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
   // ==========================================
   // DEDICATED PRESCRIBE HANDLERS
   // ==========================================
+  const openPrescribeModal = () => {
+    const nowMs = Date.now();
+    const twentyFourHoursMs = 24 * 60 * 60 * 1000;
+    const recentRxs = (historyPrescriptions || []).filter((rx: any) => {
+      const rawDt = rx.prescribedAt || rx.PrescribedAt || rx.createdAt || rx.CreatedAt;
+      if (!rawDt) return false;
+      const dtMs = new Date(rawDt).getTime();
+      return !isNaN(dtMs) && (nowMs - dtMs) >= 0 && (nowMs - dtMs) <= twentyFourHoursMs;
+    });
+
+    if (recentRxs.length > 0) {
+      const latestRx = recentRxs[0];
+      const rxId = Number(latestRx.id || latestRx.Id || 0);
+      setEditingPrescriptionId(rxId > 0 ? rxId : null);
+
+      const loadedItems: typeof prescribeBasket = [];
+      recentRxs.forEach((rx: any, rIdx: number) => {
+        const itemsList = rx.items || rx.Items || [];
+        itemsList.forEach((it: any, iIdx: number) => {
+          const drugName = it.drugName || it.DrugName || it.instructions || it.Instructions || 'Medication';
+          loadedItems.push({
+            id: `PREV-${rx.id || rIdx}-${iIdx}-${Date.now()}`,
+            drugId: it.drugId || it.DrugId || undefined,
+            drugName,
+            isCustom: !(it.drugId || it.DrugId),
+            dosage: it.dosage || it.Dosage || '',
+            route: it.route || it.Route || '',
+            frequency: it.frequency || it.Frequency || '',
+            duration: it.durationDays ? `${it.durationDays} Days` : (it.duration || it.Duration || ''),
+            qty: it.quantity || it.Quantity || '',
+            unitPrice: 0,
+            instructions: it.instructions || it.Instructions || drugName
+          });
+        });
+      });
+      setPrescribeBasket(loadedItems);
+    } else {
+      setEditingPrescriptionId(null);
+      setPrescribeBasket([]);
+    }
+    setShowPrescribeModal(true);
+  };
+
   const handleAddMedicationToPrescribeBasket = (item: MedicationItem) => {
     const key = `FORMULARY-${item.id}`;
     if (prescribeBasket.some(b => b.id === key)) {
@@ -2293,32 +2337,37 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
       const patId = activePatient.id;
       const diagText = diagnosis || 'Clinical Consultation';
 
-      // 1. Backend dispatch to /pharmacy/prescriptions
-      let createdPresId: number | null = null;
+      // 1. Backend dispatch to /pharmacy/prescriptions (PUT if editing within 24h, else POST)
+      let createdPresId: number | null = editingPrescriptionId;
+      const rxPayload = {
+        tenantId: 1,
+        patientId: Number(patId) || 1,
+        doctorId: selectedDoctorId || currentUser?.doctorId || 1,
+        encounterId: null,
+        diagnosis: diagText,
+        items: prescribeBasket.map(item => ({
+          drugId: item.drugId && Number(item.drugId) > 0 ? Number(item.drugId) : null,
+          drugName: item.drugName && item.drugName.trim().length > 0 ? item.drugName.trim() : null,
+          route: item.route && item.route.trim().length > 0 ? item.route.trim() : null,
+          dosage: item.dosage && item.dosage.trim().length > 0 ? item.dosage.trim() : null,
+          frequency: item.frequency && item.frequency.trim().length > 0 ? item.frequency.trim() : null,
+          duration: item.duration && item.duration.trim().length > 0 ? item.duration.trim() : null,
+          quantity: item.qty !== '' && !isNaN(Number(item.qty)) && Number(item.qty) > 0 ? Math.round(Number(item.qty)) : null,
+          instructions: item.instructions && item.instructions.trim().length > 0 ? item.instructions.trim() : item.drugName
+        }))
+      };
       try {
-        const rxRes: any = await api.post('/pharmacy/prescriptions', {
-          tenantId: 1,
-          patientId: Number(patId) || 1,
-          doctorId: selectedDoctorId || currentUser?.doctorId || 1,
-          encounterId: null,
-          diagnosis: diagText,
-          items: prescribeBasket.map(item => ({
-            drugId: item.drugId && Number(item.drugId) > 0 ? Number(item.drugId) : null,
-            drugName: item.drugName && item.drugName.trim().length > 0 ? item.drugName.trim() : null,
-            route: item.route && item.route.trim().length > 0 ? item.route.trim() : null,
-            dosage: item.dosage && item.dosage.trim().length > 0 ? item.dosage.trim() : null,
-            frequency: item.frequency && item.frequency.trim().length > 0 ? item.frequency.trim() : null,
-            duration: item.duration && item.duration.trim().length > 0 ? item.duration.trim() : null,
-            quantity: item.qty !== '' && !isNaN(Number(item.qty)) && Number(item.qty) > 0 ? Math.round(Number(item.qty)) : null,
-            instructions: item.instructions && item.instructions.trim().length > 0 ? item.instructions.trim() : item.drugName
-          }))
-        });
-        const presId = rxRes?.prescriptionId || rxRes?.PrescriptionId || rxRes?.data?.prescriptionId || rxRes?.data?.PrescriptionId;
-        if (presId && Number(presId) > 0) createdPresId = Number(presId);
+        if (editingPrescriptionId) {
+          await api.put(`/pharmacy/prescriptions/${editingPrescriptionId}`, rxPayload);
+        } else {
+          const rxRes: any = await api.post('/pharmacy/prescriptions', rxPayload);
+          const presId = rxRes?.prescriptionId || rxRes?.PrescriptionId || rxRes?.data?.prescriptionId || rxRes?.data?.PrescriptionId;
+          if (presId && Number(presId) > 0) createdPresId = Number(presId);
+        }
         await logAudit({
           tableName: 'Prescriptions',
           recordId: createdPresId || `RX-${patId}`,
-          operation: 'CREATE_PRESCRIPTION',
+          operation: editingPrescriptionId ? 'UPDATE_PRESCRIPTION' : 'CREATE_PRESCRIPTION',
           oldValues: null,
           newValues: { patientId: patId, doctorId: selectedDoctorId, diagnosis: diagText, items: prescribeBasket.map(i => ({ drug: i.drugName, qty: i.qty, dosage: i.dosage })) }
         });
@@ -2326,64 +2375,76 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
         console.warn('Backend prescription dispatch error:', err);
       }
 
-      // 2. Add to billing invoice for all prescribed items
-      try {
-        const billedItems = prescribeBasket.map(b => ({
-          itemType: 'Pharmacy',
-          description: `${b.drugName} (${b.dosage || ''} - ${b.qty || 1} pcs)`.trim(),
-          quantity: b.qty !== '' && !isNaN(Number(b.qty)) && Number(b.qty) > 0 ? Math.round(Number(b.qty)) : 1,
-          unitPrice: Number(b.unitPrice) || 0,
-          discount: 0,
-          refId: createdPresId
-        }));
-        if (billedItems.length > 0) {
-          await api.post('/billing/invoices', {
-            tenantId: 1,
-            patientId: Number(patId) || 1,
-            doctorId: selectedDoctorId || currentUser?.doctorId || null,
-            encounterId: null,
-            createdBy: 1,
-            items: billedItems
-          }).catch(bErr => console.warn('Prescription billing invoice creation error:', bErr));
+      // 2. Add to billing invoice for newly created prescriptions
+      if (!editingPrescriptionId) {
+        try {
+          const billedItems = prescribeBasket.map(b => ({
+            itemType: 'Pharmacy',
+            description: `${b.drugName} (${b.dosage || ''} - ${b.qty || 1} pcs)`.trim(),
+            quantity: b.qty !== '' && !isNaN(Number(b.qty)) && Number(b.qty) > 0 ? Math.round(Number(b.qty)) : 1,
+            unitPrice: Number(b.unitPrice) || 0,
+            discount: 0,
+            refId: createdPresId
+          }));
+          if (billedItems.length > 0) {
+            await api.post('/billing/invoices', {
+              tenantId: 1,
+              patientId: Number(patId) || 1,
+              doctorId: selectedDoctorId || currentUser?.doctorId || null,
+              encounterId: null,
+              createdBy: 1,
+              items: billedItems
+            }).catch(bErr => console.warn('Prescription billing invoice creation error:', bErr));
+          }
+        } catch (err) {
+          console.warn('Prescription billing error:', err);
         }
-      } catch (err) {
-        console.warn('Prescription billing error:', err);
       }
 
       // 3. Immediately reflect in 6. Medication Details (Prescriptions) of clinical entry area
-      setMedications(prev => [
-        ...prev,
-        ...prescribeBasket.map(b => ({
-          drugName: b.drugName,
-          dosage: b.dosage,
-          qty: b.qty,
-          frequency: b.frequency,
-          duration: b.duration
-        }))
-      ]);
-
-      // 4. Immediately reflect in Patient History Prescription (RX) category
-      setHistoryPrescriptions(prev => [
-        {
-          id: createdPresId || Date.now(),
-          patientId: patId,
-          prescribedAt: new Date().toISOString(),
-          doctorName: certDoctorName,
-          items: prescribeBasket.map(b => ({
-            drugName: b.drugName,
-            dosage: b.dosage,
-            frequency: b.frequency,
-            duration: b.duration,
-            quantity: b.qty
-          }))
-        },
-        ...prev
-      ]);
+      const mappedMedRows = prescribeBasket.map(b => ({
+        drugName: b.drugName,
+        dosage: b.dosage,
+        qty: b.qty,
+        frequency: b.frequency,
+        duration: b.duration
+      }));
+      if (editingPrescriptionId) {
+        setMedications(mappedMedRows);
+        setHistoryPrescriptions(prev => prev.map((rx: any) =>
+          Number(rx.id || rx.Id) === editingPrescriptionId
+            ? { ...rx, items: prescribeBasket.map(b => ({ drugName: b.drugName, dosage: b.dosage, frequency: b.frequency, duration: b.duration, quantity: b.qty })) }
+            : rx
+        ));
+      } else {
+        setMedications(prev => [...prev, ...mappedMedRows]);
+        setHistoryPrescriptions(prev => [
+          {
+            id: createdPresId || Date.now(),
+            patientId: patId,
+            prescribedAt: new Date().toISOString(),
+            doctorName: certDoctorName,
+            items: prescribeBasket.map(b => ({
+              drugName: b.drugName,
+              dosage: b.dosage,
+              frequency: b.frequency,
+              duration: b.duration,
+              quantity: b.qty
+            }))
+          },
+          ...prev
+        ]);
+      }
 
       // 5. Toast & Reset
-      setOrderDispatchedToast(`✓ Successfully prescribed ${prescribeBasket.length} medication(s) for ${activePatient.name}! Live in Section 6 & Patient History.`);
+      setOrderDispatchedToast(
+        editingPrescriptionId
+          ? `✓ Updated prescription (${prescribeBasket.length} medication(s)) for ${activePatient.name}!`
+          : `✓ Successfully prescribed ${prescribeBasket.length} medication(s) for ${activePatient.name}! Live in Section 6 & Patient History.`
+      );
       setTimeout(() => setOrderDispatchedToast(null), 5000);
       setPrescribeBasket([]);
+      setEditingPrescriptionId(null);
       setShowPrescribeModal(false);
 
       if (shouldOpenPrintModal) {
@@ -2711,6 +2772,9 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                   <button onClick={() => setActiveSubTab('history')} className={activeSubTab === 'history' ? 'btn-primary' : 'btn-secondary'}>
                     <History size={15} /> Patient History
                   </button>
+                  <button onClick={() => setActiveSubTab('results')} className={activeSubTab === 'results' ? 'btn-primary' : 'btn-secondary'}>
+                    <FlaskConical size={15} /> Lab Results
+                  </button>
                   {isEditingClosed && activeSubTab === 'consultation' && (
                     <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px', padding: '5px 10px', background: '#fef3c7', border: '1px solid #f59e0b', borderRadius: '6px', fontSize: '0.75rem', color: '#92400e', fontWeight: 600 }}>
                       <AlertTriangle size={13} color="#f59e0b" />
@@ -2771,7 +2835,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                         <RotateCcw size={14} /> {isReversing ? 'Reversing...' : 'Reverse Clinical Data'}
                       </button>
                       <button
-                        onClick={() => setShowPrescribeModal(true)}
+                        onClick={openPrescribeModal}
                         className="btn-primary"
                         style={{
                           fontWeight: 700,
@@ -3044,7 +3108,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                 </label>
                 <button
                   type="button"
-                  onClick={() => setShowPrescribeModal(true)}
+                  onClick={openPrescribeModal}
                   className="btn-primary"
                   style={{ padding: '5px 12px', fontSize: '0.74rem', display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 700 }}
                 >
@@ -3692,7 +3756,7 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: '1px solid var(--border-color)', paddingBottom: '10px' }}>
             <div>
               <h3 style={{ fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <FlaskConical size={16} color="#0284c7" /> Lab &amp; Procedure Results
+                <FlaskConical size={16} color="#0284c7" /> Lab Results
               </h3>
               <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                 Patient: {activePatient?.name} — {activePatient?.mrn} | Chronological (newest first)
@@ -4745,33 +4809,6 @@ export default function EmrSoapPage({ selectedPatientId, currentUser, headerCont
                       <option value="As Needed (PRN)" />
                       <option value="Once Weekly" />
                     </datalist>
-
-                    {(() => {
-                      const todayIso = new Date().toISOString().split('T')[0];
-                      const todaysPrev = (historyPrescriptions || []).filter((rx: any) => {
-                        const dt = (rx.prescribedAt || rx.PrescribedAt || rx.createdAt || rx.CreatedAt || '').split('T')[0];
-                        return dt === todayIso;
-                      });
-                      if (todaysPrev.length === 0) return null;
-                      return (
-                        <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', padding: '8px 12px' }}>
-                          <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#1e40af', marginBottom: '4px' }}>
-                            Previous Prescription(s) Today ({todaysPrev.length})
-                          </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '95px', overflowY: 'auto' }}>
-                            {todaysPrev.map((rx: any, rIdx: number) => {
-                              const itemsList = rx.items || rx.Items || [];
-                              return itemsList.map((it: any, iIdx: number) => (
-                                <div key={`${rIdx}-${iIdx}`} style={{ fontSize: '0.71rem', color: '#1e3a8a', display: 'flex', justifyContent: 'space-between', gap: '8px', borderBottom: '1px dashed #dbeafe', paddingBottom: '2px' }}>
-                                  <span style={{ fontWeight: 600 }}>{it.drugName || it.DrugName || it.instructions || 'Medication'}</span>
-                                  <span style={{ color: '#2563eb', whiteSpace: 'nowrap' }}>{it.frequency || it.Frequency || '—'}</span>
-                                </div>
-                              ));
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })()}
 
                     {/* Exact Printout Slip Format */}
                     <div style={{ background: '#ffffff', border: '1px solid #d6cec2', padding: '14px 16px', color: '#1c1917', fontFamily: "'Plus Jakarta Sans', Arial, sans-serif", borderRadius: '4px', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>

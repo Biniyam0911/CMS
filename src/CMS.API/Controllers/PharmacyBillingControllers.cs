@@ -68,6 +68,17 @@ public class PharmacyController : ControllerBase
         return Ok(ApiResponse<object>.Ok(new { PrescriptionId = prescriptionId }));
     }
 
+    [HttpPut("prescriptions/{id:int}")]
+    public async Task<IActionResult> UpdatePrescription(int id, [FromBody] CreatePrescriptionDto dto)
+    {
+        byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
+        var dtoWithTenant = dto with { TenantId = tenantId };
+        var (success, error) = await _pharmacyService.UpdatePrescriptionAsync(id, tenantId, dtoWithTenant);
+        if (!success)
+            return BadRequest(ApiResponse<object>.Fail(error ?? "Unable to update prescription."));
+        return Ok(ApiResponse<object>.Ok(new { PrescriptionId = id, Updated = true }));
+    }
+
     [HttpPost("dispense")]
     public async Task<IActionResult> Dispense([FromBody] DispenseDrugDto dto)
     {

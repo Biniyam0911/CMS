@@ -316,6 +316,71 @@ public class PharmacyService
         return pId;
     }
 
+    public async Task<(bool Success, string? Error)> UpdatePrescriptionAsync(int prescriptionId, byte tenantId, CreatePrescriptionDto dto)
+    {
+        using var conn = _dbFactory.CreateConnection();
+        var existing = await conn.QueryFirstOrDefaultAsync<(int Id, DateTime PrescribedAt)>(@"
+            SELECT Id, PrescribedAt
+            FROM Prescriptions WITH (NOLOCK)
+            WHERE Id = @Id AND TenantId = @TenantId",
+            new { Id = prescriptionId, TenantId = tenantId });
+
+        if (existing.Id <= 0)
+            return (false, "Prescription not found.");
+
+        if ((DateTime.Now - existing.PrescribedAt).TotalHours > 24)
+            return (false, "Prescriptions can only be edited within 24 hours of creation.");
+
+        await conn.ExecuteAsync(@"
+            IF COL_LENGTH('PrescriptionItems', 'DrugName') IS NULL
+                ALTER TABLE PrescriptionItems ADD DrugName NVARCHAR(255) NULL;
+            DELETE FROM PrescriptionItems WHERE PrescriptionId = @PrescriptionId;
+            UPDATE Prescriptions SET Notes = 'Prescription updated from EMR' WHERE Id = @PrescriptionId AND TenantId = @TenantId;",
+            new { PrescriptionId = prescriptionId, TenantId = tenantId });
+
+        if (dto.Items != null && dto.Items.Count > 0)
+        {
+            var sqlItem = @"
+                INSERT INTO PrescriptionItems (PrescriptionId, DrugId, DrugName, Dosage, Frequency, Route, DurationDays, Quantity, Instructions)
+                VALUES (@PrescriptionId, @DrugId, @DrugName, @Dosage, @Frequency, @Route, @DurationDays, @Quantity, @Instructions);";
+
+            foreach (var item in dto.Items)
+            {
+                short? durationDays = null;
+                if (!string.IsNullOrWhiteSpace(item.Duration))
+                {
+                    var numStr = new string(item.Duration.Where(char.IsDigit).ToArray());
+                    if (short.TryParse(numStr, out var parsedDays) && parsedDays > 0)
+                        durationDays = parsedDays;
+                }
+
+                int? validDrugId = null;
+                if (item.DrugId.HasValue && item.DrugId.Value > 0)
+                {
+                    var exists = await conn.ExecuteScalarAsync<int?>(
+                        "SELECT TOP 1 Id FROM DrugFormulary WHERE Id = @Id", new { Id = item.DrugId.Value });
+                    if (exists.HasValue && exists.Value > 0)
+                        validDrugId = exists.Value;
+                }
+
+                await conn.ExecuteAsync(sqlItem, new
+                {
+                    PrescriptionId = prescriptionId,
+                    DrugId = validDrugId,
+                    DrugName = string.IsNullOrWhiteSpace(item.DrugName) ? null : item.DrugName.Trim(),
+                    Dosage = string.IsNullOrWhiteSpace(item.Dosage) ? null : item.Dosage.Trim(),
+                    Frequency = string.IsNullOrWhiteSpace(item.Frequency) ? null : item.Frequency.Trim(),
+                    Route = string.IsNullOrWhiteSpace(item.Route) ? null : item.Route.Trim(),
+                    DurationDays = durationDays,
+                    Quantity = item.Quantity.HasValue && item.Quantity.Value > 0 ? (short)item.Quantity.Value : (short?)null,
+                    Instructions = string.IsNullOrWhiteSpace(item.Instructions) ? null : item.Instructions.Trim()
+                });
+            }
+        }
+
+        return (true, null);
+    }
+
     public async Task RestockDrugAsync(byte tenantId, RestockDrugDto dto, int staffId)
     {
         using var conn = _dbFactory.CreateConnection();

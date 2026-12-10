@@ -664,7 +664,7 @@ export default function App() {
           )}
           {!disabledModules.has(activeModule) && activeModule === 'ANC' && <AntenatalCarePage />}
           {!disabledModules.has(activeModule) && activeModule === 'FACIAL' && <FacialPage />}
-          {!disabledModules.has(activeModule) && activeModule === 'COSMETICS' && <CosmeticsPage />}
+          {!disabledModules.has(activeModule) && activeModule === 'COSMETICS' && <CosmeticsPage userRoles={user?.roles || []} />}
           {!disabledModules.has(activeModule) && activeModule === 'INPATIENT' && <InpatientPage />}
           {!disabledModules.has(activeModule) && activeModule === 'APPOINTMENTS' && <AppointmentsPage />}
           {!disabledModules.has(activeModule) && activeModule === 'QUEUE' && <QueuePage />}
@@ -683,6 +683,7 @@ export default function App() {
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_DOCTOR_PERFORMANCE' && <DedicatedReportPage reportType="REPORT_DOCTOR_PERFORMANCE" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_DIAGNOSIS' && <DedicatedReportPage reportType="REPORT_DIAGNOSIS" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_PROCEDURE' && <DedicatedReportPage reportType="REPORT_PROCEDURE" />}
+          {!disabledModules.has(activeModule) && activeModule === 'REPORT_PROCEDURE_OTHER' && <DedicatedReportPage reportType="REPORT_PROCEDURE_OTHER" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_FACIAL_PLC' && <DedicatedReportPage reportType="REPORT_FACIAL_PLC" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_FACIAL_OTHER' && <DedicatedReportPage reportType="REPORT_FACIAL_OTHER" />}
           {!disabledModules.has(activeModule) && activeModule === 'REPORT_MY_PATIENT_SUMMARY' && <MyPatientSummaryPage />}

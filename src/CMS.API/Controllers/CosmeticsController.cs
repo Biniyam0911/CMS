@@ -19,6 +19,45 @@ public class CosmeticsController : ControllerBase
         _dbFactory = dbFactory;
     }
 
+    private async Task<bool> HasCosmeticsPermissionAsync(System.Data.IDbConnection conn, byte tenantId, string permissionKey)
+    {
+        var userRoles = User.FindAll(System.Security.Claims.ClaimTypes.Role)
+            .Select(c => c.Value)
+            .Concat(User.FindAll("role").Select(c => c.Value))
+            .Where(r => !string.IsNullOrWhiteSpace(r))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (userRoles.Any(r => r.Equals("SuperAdmin", StringComparison.OrdinalIgnoreCase) || r.Equals("Admin", StringComparison.OrdinalIgnoreCase)))
+            return true;
+
+        try
+        {
+            var json = await conn.ExecuteScalarAsync<string?>(@"
+                SELECT TOP 1 SettingValue
+                FROM dbo.ClinicSettings WITH (NOLOCK)
+                WHERE TenantId = @TenantId AND SettingKey = 'RolePermissions'",
+                new { TenantId = tenantId });
+
+            if (!string.IsNullOrWhiteSpace(json))
+            {
+                var map = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, List<string>>>(json);
+                if (map != null)
+                {
+                    foreach (var role in userRoles)
+                    {
+                        var kv = map.FirstOrDefault(x => x.Key.Equals(role, StringComparison.OrdinalIgnoreCase));
+                        if (kv.Value != null && kv.Value.Contains(permissionKey, StringComparer.OrdinalIgnoreCase))
+                            return true;
+                    }
+                }
+            }
+        }
+        catch { /* fallback to Admin-only */ }
+
+        return false;
+    }
+
     private static async Task EnsureCosmeticsStockLedgerTableAsync(System.Data.IDbConnection conn, System.Data.IDbTransaction? trans = null)
     {
         await conn.ExecuteAsync(@"
@@ -416,6 +455,8 @@ public class CosmeticsController : ControllerBase
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
+        if (!await HasCosmeticsPermissionAsync(conn, tenantId, "COSMETICS_STOCK_EDIT"))
+            return StatusCode(403, ApiResponse<object>.Fail("Only Admin or authorized roles can reset stock and prices."));
         await EnsureCosmeticsStockLedgerTableAsync(conn);
         var currentUserName = User.Identity?.Name ?? "Staff";
 
@@ -467,6 +508,8 @@ public class CosmeticsController : ControllerBase
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
+        if (!await HasCosmeticsPermissionAsync(conn, tenantId, "COSMETICS_LEDGER"))
+            return StatusCode(403, ApiResponse<object>.Fail("Only Admin or authorized roles can view the Stock Ledger."));
         await EnsureCosmeticsStockLedgerTableAsync(conn);
 
         var sql = @"
@@ -518,6 +561,9 @@ public class CosmeticsController : ControllerBase
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
+        string requiredPerm = dto.PreserveStockAndPrice ? "COSMETICS_ITEM_MANAGE" : "COSMETICS_STOCK_EDIT";
+        if (!await HasCosmeticsPermissionAsync(conn, tenantId, requiredPerm))
+            return StatusCode(403, ApiResponse<object>.Fail("Only Admin or authorized roles can perform this action."));
         await EnsureCosmeticsStockLedgerTableAsync(conn);
         var currentUserName = User.Identity?.Name ?? "Staff";
 
@@ -601,6 +647,8 @@ public class CosmeticsController : ControllerBase
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
+        if (!await HasCosmeticsPermissionAsync(conn, tenantId, "COSMETICS_ITEM_MANAGE"))
+            return StatusCode(403, ApiResponse<object>.Fail("Only Admin or authorized roles can delete cosmetics items."));
 
         int affected = await conn.ExecuteAsync(
             "UPDATE dbo.CosmeticsItems SET IsActive = 0, UpdatedAt = GETDATE() WHERE Id = @Id AND TenantId = @TenantId",

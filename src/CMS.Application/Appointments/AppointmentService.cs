@@ -123,7 +123,7 @@ public class AppointmentService
                    p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName AS PatientName,
                    a.DoctorId, ISNULL(s.FirstName + ' ' + s.LastName, '') AS DoctorName,
                    a.SlotDateTime, a.DurationMinutes, a.StatusId, st.Name AS StatusName,
-                   a.ReasonForVisit, a.Notes " + whereClause + @"
+                   a.ReasonForVisit, a.Notes, a.CreatedAt " + whereClause + @"
             ORDER BY a.SlotDateTime DESC
             OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY";
 
@@ -143,7 +143,7 @@ public class AppointmentService
             SELECT TOP (@Limit) a.Id, a.PatientId, p.FirstName + ' ' + p.LastName AS PatientName,
                    a.DoctorId, s.FirstName + ' ' + s.LastName AS DoctorName,
                    a.SlotDateTime, a.DurationMinutes, a.StatusId, st.Name AS StatusName,
-                   a.ReasonForVisit, a.Notes
+                   a.ReasonForVisit, a.Notes, a.CreatedAt
             FROM Appointments a WITH (NOLOCK)
             JOIN Patients p WITH (NOLOCK) ON p.Id = a.PatientId
             JOIN Doctors d WITH (NOLOCK) ON d.Id = a.DoctorId

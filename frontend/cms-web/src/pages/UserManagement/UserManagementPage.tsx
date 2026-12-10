@@ -7,6 +7,17 @@ import {
 } from 'lucide-react';
 import { api, logAudit } from '../../api/apiClient';
 import { MODULE_ITEMS, ModuleKey } from '../../components/Sidebar';
+
+const COSMETICS_GRANULAR_PERMISSIONS: typeof MODULE_ITEMS = [
+  { key: 'COSMETICS_LEDGER', label: 'Cosmetics: View Stock Ledger Tab', category: 'Cosmetics Access Control', icon: Shield, color: '#0284c7' },
+  { key: 'COSMETICS_ITEM_MANAGE', label: 'Cosmetics: Edit & Delete Items', category: 'Cosmetics Access Control', icon: Shield, color: '#059669' },
+  { key: 'COSMETICS_STOCK_EDIT', label: 'Cosmetics: Edit & Reset Stock', category: 'Cosmetics Access Control', icon: Shield, color: '#d97706' },
+];
+
+const ALL_PERMISSION_ITEMS: typeof MODULE_ITEMS = [
+  ...MODULE_ITEMS,
+  ...COSMETICS_GRANULAR_PERMISSIONS
+];
 import {
   getRolePermissions,
   initRolePermissions,
@@ -605,7 +616,7 @@ export default function UserManagementPage() {
   const handleSelectAllForRole = () => {
     setRolePermissions({
       ...rolePermissions,
-      [selectedRole]: MODULE_ITEMS.map(m => m.key)
+      [selectedRole]: ALL_PERMISSION_ITEMS.map(m => m.key)
     });
   };
 
@@ -670,7 +681,7 @@ export default function UserManagementPage() {
   };
 
   // Group modules by category
-  const categories = Array.from(new Set(MODULE_ITEMS.map(m => m.category)));
+  const categories = Array.from(new Set(ALL_PERMISSION_ITEMS.map(m => m.category)));
 
   // Collect unique role options for filter dropdown
   const rolesListOptions = Array.from(new Set(
@@ -1292,7 +1303,7 @@ export default function UserManagementPage() {
           {/* Module Grid by Category */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
             {categories.map(cat => {
-              const catModules = MODULE_ITEMS.filter(m => {
+              const catModules = ALL_PERMISSION_ITEMS.filter(m => {
                 const matchesCat = m.category === cat;
                 const q = permSearchQuery.toLowerCase().trim();
                 const matchesQ = !q || m.label.toLowerCase().includes(q) || m.key.toLowerCase().includes(q);

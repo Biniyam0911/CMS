@@ -587,6 +587,28 @@ public class ReportsController : ControllerBase
         [FromQuery] string? doctor = null,
         [FromQuery] string? paymentStatus = "PAID")
     {
+        return await QueryProcedureReportAsync(dateFrom, dateTo, category, doctor, paymentStatus, excludeFacial: false);
+    }
+
+    [HttpGet("procedures-other")]
+    public async Task<IActionResult> GetProcedureOtherReport(
+        [FromQuery] DateTime? dateFrom = null,
+        [FromQuery] DateTime? dateTo = null,
+        [FromQuery] string? category = null,
+        [FromQuery] string? doctor = null,
+        [FromQuery] string? paymentStatus = "PAID")
+    {
+        return await QueryProcedureReportAsync(dateFrom, dateTo, category, doctor, paymentStatus, excludeFacial: true);
+    }
+
+    private async Task<IActionResult> QueryProcedureReportAsync(
+        DateTime? dateFrom,
+        DateTime? dateTo,
+        string? category,
+        string? doctor,
+        string? paymentStatus,
+        bool excludeFacial)
+    {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
         var sql = @"
@@ -685,6 +707,7 @@ public class ReportsController : ControllerBase
             )
             SELECT * FROM AllProcedures
             WHERE (@Category IS NULL OR @Category = 'ALL' OR Category = @Category)
+              AND (@ExcludeFacial = 0 OR (Category <> 'Facial Aesthetics' AND ProcedureName NOT LIKE '%FACIAL%'))
               AND (@DoctorName IS NULL OR @DoctorName = 'ALL' OR DoctorName LIKE '%' + @DoctorName + '%')
               AND (
                     @PaymentStatus = 'ALL'
@@ -699,7 +722,8 @@ public class ReportsController : ControllerBase
             DateTo = dateTo?.Date,
             Category = string.IsNullOrWhiteSpace(category) || category == "ALL" ? null : category,
             DoctorName = string.IsNullOrWhiteSpace(doctor) || doctor == "ALL" ? null : doctor,
-            PaymentStatus = string.IsNullOrWhiteSpace(paymentStatus) ? "PAID" : paymentStatus.Trim().ToUpperInvariant()
+            PaymentStatus = string.IsNullOrWhiteSpace(paymentStatus) ? "PAID" : paymentStatus.Trim().ToUpperInvariant(),
+            ExcludeFacial = excludeFacial ? 1 : 0
         });
         return Ok(ApiResponse<object>.Ok(rows));
     }
