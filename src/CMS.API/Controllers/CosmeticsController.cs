@@ -199,6 +199,8 @@ public class CosmeticsController : ControllerBase
 
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
+        if (!await HasCosmeticsPermissionAsync(conn, tenantId, "COSMETICS_ADD_ITEM"))
+            return StatusCode(403, ApiResponse<object>.Fail("Only Admin or authorized roles can add cosmetics items."));
         await EnsureCosmeticsStockLedgerTableAsync(conn);
         var currentUserName = User.Identity?.Name ?? "Staff";
 
@@ -318,6 +320,8 @@ public class CosmeticsController : ControllerBase
 
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
+        if (!await HasCosmeticsPermissionAsync(conn, tenantId, "COSMETICS_RESTOCK"))
+            return StatusCode(403, ApiResponse<object>.Fail("Only Admin or authorized roles can restock cosmetics items."));
         await EnsureCosmeticsStockLedgerTableAsync(conn);
         var currentUserName = User.Identity?.Name ?? "Staff";
 
@@ -647,7 +651,7 @@ public class CosmeticsController : ControllerBase
     {
         byte tenantId = HttpContext.Items["TenantId"] is byte t ? t : (byte)1;
         using var conn = _dbFactory.CreateConnection();
-        if (!await HasCosmeticsPermissionAsync(conn, tenantId, "COSMETICS_ITEM_MANAGE"))
+        if (!await HasCosmeticsPermissionAsync(conn, tenantId, "COSMETICS_DELETE_ITEM"))
             return StatusCode(403, ApiResponse<object>.Fail("Only Admin or authorized roles can delete cosmetics items."));
 
         int affected = await conn.ExecuteAsync(

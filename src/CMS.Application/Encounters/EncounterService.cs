@@ -112,30 +112,57 @@ public class EncounterService
         {
             var pDate = date.Date;
 
-            // 1. Delete PrescriptionItems
-            await conn.ExecuteAsync(@"
-                DELETE pi
-                FROM PrescriptionItems pi
-                JOIN Prescriptions p ON p.Id = pi.PrescriptionId
-                WHERE p.TenantId = @TenantId AND p.PatientId = @PatientId
-                  AND CAST(p.PrescribedAt AS DATE) = @Date",
-                new { TenantId = tenantId, PatientId = patientId, Date = pDate }, tran);
+            // Collect target Encounter IDs for this patient and date
+            var encounterIds = (await conn.QueryAsync<int>(@"
+                SELECT Id FROM Encounters
+                WHERE TenantId = @TenantId AND PatientId = @PatientId
+                  AND CAST(EncounterDate AS DATE) = @Date",
+                new { TenantId = tenantId, PatientId = patientId, Date = pDate }, tran)).ToList();
+
+            // Collect target Prescription IDs (either prescribed on this date or linked to target encounters)
+            var prescriptionIds = (await conn.QueryAsync<int>(@"
+                SELECT Id FROM Prescriptions
+                WHERE TenantId = @TenantId AND PatientId = @PatientId
+                  AND (CAST(PrescribedAt AS DATE) = @Date OR EncounterId IN @EncounterIds)",
+                new { TenantId = tenantId, PatientId = patientId, Date = pDate, EncounterIds = encounterIds.Count > 0 ? encounterIds : new List<int> { -1 } }, tran)).ToList();
+
+            if (prescriptionIds.Count > 0)
+            {
+                // 0. Remove PharmacyDispenseLog rows if any exist for these prescriptions
+                await conn.ExecuteAsync(
+                    "DELETE FROM PharmacyDispenseLog WHERE PrescriptionId IN @Ids",
+                    new { Ids = prescriptionIds }, tran);
+
+                // 1. Delete PrescriptionItems
+                await conn.ExecuteAsync(
+                    "DELETE FROM PrescriptionItems WHERE PrescriptionId IN @Ids",
+                    new { Ids = prescriptionIds }, tran);
+            }
 
             // 2. Delete Prescriptions
-            int deletedPrescriptions = await conn.ExecuteAsync(@"
-                DELETE FROM Prescriptions
-                WHERE TenantId = @TenantId AND PatientId = @PatientId
-                  AND CAST(PrescribedAt AS DATE) = @Date",
-                new { TenantId = tenantId, PatientId = patientId, Date = pDate }, tran);
+            int deletedPrescriptions = prescriptionIds.Count > 0
+                ? await conn.ExecuteAsync("DELETE FROM Prescriptions WHERE Id IN @Ids", new { Ids = prescriptionIds }, tran)
+                : 0;
 
-            // 3. Delete Diagnoses
-            await conn.ExecuteAsync(@"
-                DELETE d
-                FROM Diagnoses d
-                JOIN Encounters e ON e.Id = d.EncounterId
-                WHERE e.TenantId = @TenantId AND e.PatientId = @PatientId
-                  AND CAST(e.EncounterDate AS DATE) = @Date",
-                new { TenantId = tenantId, PatientId = patientId, Date = pDate }, tran);
+            // 3. Delete Diagnoses & EncounterAttachments, and detach nullable FKs (Invoices, LabOrders) from Encounters
+            if (encounterIds.Count > 0)
+            {
+                await conn.ExecuteAsync(
+                    "DELETE FROM Diagnoses WHERE EncounterId IN @Ids",
+                    new { Ids = encounterIds }, tran);
+
+                await conn.ExecuteAsync(
+                    "DELETE FROM EncounterAttachments WHERE EncounterId IN @Ids",
+                    new { Ids = encounterIds }, tran);
+
+                await conn.ExecuteAsync(
+                    "UPDATE Invoices SET EncounterId = NULL WHERE EncounterId IN @Ids",
+                    new { Ids = encounterIds }, tran);
+
+                await conn.ExecuteAsync(
+                    "UPDATE LabOrders SET EncounterId = NULL WHERE EncounterId IN @Ids",
+                    new { Ids = encounterIds }, tran);
+            }
 
             // 4. Delete MedicalCertificates
             int deletedCerts = await conn.ExecuteAsync(@"
@@ -144,19 +171,17 @@ public class EncounterService
                   AND (CAST(StartDate AS DATE) = @Date OR CAST(IssuedAt AS DATE) = @Date)",
                 new { TenantId = tenantId, PatientId = patientId, Date = pDate }, tran);
 
-            // 5. Delete ProcedureOrders
+            // 5. Delete ProcedureOrders (by date or linked to target encounters)
             int deletedProcs = await conn.ExecuteAsync(@"
                 DELETE FROM ProcedureOrders
                 WHERE TenantId = @TenantId AND PatientId = @PatientId
-                  AND CAST(CreatedAt AS DATE) = @Date",
-                new { TenantId = tenantId, PatientId = patientId, Date = pDate }, tran);
+                  AND (CAST(CreatedAt AS DATE) = @Date OR EncounterId IN @EncounterIds)",
+                new { TenantId = tenantId, PatientId = patientId, Date = pDate, EncounterIds = encounterIds.Count > 0 ? encounterIds : new List<int> { -1 } }, tran);
 
             // 6. Delete Encounters
-            int deletedEncounters = await conn.ExecuteAsync(@"
-                DELETE FROM Encounters
-                WHERE TenantId = @TenantId AND PatientId = @PatientId
-                  AND CAST(EncounterDate AS DATE) = @Date",
-                new { TenantId = tenantId, PatientId = patientId, Date = pDate }, tran);
+            int deletedEncounters = encounterIds.Count > 0
+                ? await conn.ExecuteAsync("DELETE FROM Encounters WHERE Id IN @Ids", new { Ids = encounterIds }, tran)
+                : 0;
 
             tran.Commit();
             return deletedEncounters + deletedPrescriptions + deletedCerts + deletedProcs;

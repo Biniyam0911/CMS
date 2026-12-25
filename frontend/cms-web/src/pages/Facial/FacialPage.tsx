@@ -471,8 +471,8 @@ export default function FacialPage() {
     }
   };
 
-  // Process Instant Payment Settlement inside Facial Module
-  const handleProcessPayment = async () => {
+  // Process Order (sends to Billing & Invoices) or Direct Waive inside Facial Module
+  const handleProcessPayment = async (waiveDirectly = false) => {
     const activeProcedure = isOther && customProcedure.trim() 
       ? customProcedure.trim() 
       : procedureType.trim();
@@ -499,7 +499,9 @@ export default function FacialPage() {
 
     setIsProcessingPayment(true);
     try {
-      // 1. Save Facial Registration
+      const isFree = waiveDirectly || payMethod === '4';
+
+      // 1. Save Facial Registration (Ordered -> Pending payment at Billing, or Waived directly)
       const regPayload = {
         firstName: firstName.trim(),
         middleName: middleName.trim() || null,
@@ -518,13 +520,28 @@ export default function FacialPage() {
         isPlc,
         isOther,
         notes: notes.trim() || null,
-        status: payMethod === '4' ? 'Waived' : 'Paid'
+        status: isFree ? 'Waived' : 'Ordered'
       };
 
       const regRes: any = await api.post('/facial/registrations', regPayload);
       const regNumber = regRes?.data?.registrationNumber || regRes?.registrationNumber || `FC-${Date.now().toString().slice(-4)}`;
 
-      // 2. Create Billing Invoice
+      // Try to match an existing patient by phone so Billing & Invoices shows the client
+      let matchedPatientId = 1;
+      try {
+        const cleanMob = mobile.trim().replace(/\D/g, '').slice(-9);
+        if (cleanMob.length >= 7) {
+          const pRes: any = await api.get<any[]>('/patients', { search: cleanMob, limit: 5 });
+          const pList = Array.isArray(pRes) ? pRes : [];
+          if (pList.length > 0) {
+            matchedPatientId = Number(pList[0].id ?? pList[0].Id ?? 1) || 1;
+          }
+        }
+      } catch {
+        // fallback to 1
+      }
+
+      // 2. Create Billing Invoice (Pending for Cashier if Ordered; Waived if Waived directly)
       const billableItems = [{
         itemType: 'Procedure',
         description: `Facial: ${activeProcedure}`,
@@ -538,10 +555,12 @@ export default function FacialPage() {
       try {
         const invRes: any = await api.post('/billing/invoices', {
           tenantId: 1,
-          patientId: 1,
+          patientId: matchedPatientId,
           doctorId: selectedDoctorId || null,
           encounterId: null,
           createdBy: 1,
+          isFree,
+          notes: `Facial ${regNumber} - ${[firstName, middleName, lastName].filter(Boolean).join(' ')} (${mobile.trim()})`,
           items: billableItems
         });
         const invData = invRes?.data || invRes?.Data || invRes;
@@ -551,23 +570,21 @@ export default function FacialPage() {
         console.warn('Billing invoice creation error:', iErr);
       }
 
-      // 3. Post Payment Settlement
-      const isFree = payMethod === '4';
-      const actualAmount = isFree ? 0 : (payAmount !== '' ? parseFloat(payAmount) : totalPrice);
-      const ref = payReference.trim() || (isFree ? 'Waived / Free Service' : 'Cash (Counter)');
-
-      try {
-        await api.post('/billing/payments', {
-          tenantId: 1,
-          invoiceId: invId,
-          patientId: 1,
-          amount: isFree ? 0 : actualAmount,
-          paymentMethod: payMethod,
-          receivedBy: 1,
-          reference: ref
-        });
-      } catch (pErr) {
-        console.warn('Payment recording error:', pErr);
+      // 3. Only settle payment immediately if Waived directly (otherwise Billing & Invoices collects payment)
+      if (isFree) {
+        try {
+          await api.post('/billing/payments', {
+            tenantId: 1,
+            invoiceId: invId,
+            patientId: matchedPatientId,
+            amount: 0,
+            paymentMethod: '4',
+            receivedBy: 1,
+            reference: 'Waived / Free Service'
+          });
+        } catch (pErr) {
+          console.warn('Waiver payment recording error:', pErr);
+        }
       }
 
       const settled = {
@@ -579,15 +596,15 @@ export default function FacialPage() {
         doctorName: doctorName || 'Attending Physician',
         procedureType: activeProcedure,
         issueDate: new Date().toLocaleString(),
-        paymentMethod: payMethod,
-        paymentMethodLabel: payMethod === '1' ? 'Cash (Counter)' : payMethod === '2' ? 'Telebirr / CBE Mobile' : payMethod === '3' ? 'Insurance Claim / POS' : payMethod === '4' ? 'Waived / Free Service' : 'Chapa Online Payment',
-        reference: ref,
+        paymentMethod: isFree ? '4' : '1',
+        paymentMethodLabel: isFree ? 'Waived / Free Service' : 'Pending Cashier Payment',
+        reference: isFree ? 'Waived / Free Service' : 'Ordered (Billing & Invoices)',
         isWaived: isFree,
         subtotal: totalPrice,
         vat: 0,
         total: totalPrice,
-        paid: isFree ? 0 : actualAmount,
-        status: isFree ? 'Waived' : 'Paid',
+        paid: 0,
+        status: isFree ? 'Waived' : 'Pending',
         items: [{
           description: `${activeProcedure} (${isPlc ? 'PLC' : isOther ? 'Other' : 'Standard'})`,
           quantity: Math.max(1, parseInt(quantity) || 1),
@@ -600,7 +617,11 @@ export default function FacialPage() {
       };
 
       setSettledInvoice(settled);
-      setSuccessToast(`${isFree ? 'Waiver confirmed (Status: Waived)' : 'Payment accepted (Status: Paid)'} & Registration ${regNumber} recorded!`);
+      setSuccessToast(
+        isFree
+          ? `Waiver confirmed (Status: Waived) & Registration ${regNumber} recorded!`
+          : `Facial service ordered (${regNumber})! Invoice ${invNo} sent to Billing & Invoices for payment.`
+      );
 
       // Clear the form as requested
       setFirstName('');
@@ -1448,7 +1469,7 @@ export default function FacialPage() {
 
               </div>
 
-              {/* Payment Settlement Box */}
+              {/* Order & Waiver Box */}
               <div style={{
                 marginTop: '28px',
                 padding: '20px 24px',
@@ -1460,157 +1481,70 @@ export default function FacialPage() {
                 flexDirection: 'column',
                 gap: '14px'
               }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f1f5f9', paddingBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
                   <div style={{ fontSize: '0.86rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <CreditCard size={17} color="#0284c7" />
-                    <span>Payment Settlement &amp; Checkout</span>
+                    <span>Service Order &amp; Cashier Dispatch</span>
                   </div>
                   {settledInvoice && (
-                    <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#047857', background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '3px 10px', borderRadius: '14px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                      <CheckCircle2 size={13} /> Settled ({settledInvoice.invoiceNo})
+                    <span style={{ fontSize: '0.74rem', fontWeight: 700, color: settledInvoice.isWaived ? '#b45309' : '#0369a1', background: settledInvoice.isWaived ? '#fef3c7' : '#e0f2fe', border: `1px solid ${settledInvoice.isWaived ? '#fcd34d' : '#7dd3fc'}`, padding: '3px 10px', borderRadius: '14px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                      <CheckCircle2 size={13} /> {settledInvoice.isWaived ? `Waived (${settledInvoice.invoiceNo})` : `Ordered → Billing (${settledInvoice.invoiceNo})`}
                     </span>
                   )}
                 </div>
 
-                {payMethod === '4' && (
-                  <div style={{ padding: '8px 12px', background: '#fffbeb', border: '1px solid #f59e0b', borderRadius: '6px', fontSize: '0.78rem', color: '#78350f', fontWeight: 600 }}>
-                    ☑ Waived — this service will be marked as <strong>Paid (Free / Waived Service)</strong>. No fee collected.
-                  </div>
-                )}
-
-                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '16px' }}>
-                  <div>
-                    <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: '4px' }}>
-                      Payment Method
-                    </label>
-                    <select
-                      value={payMethod}
-                      onChange={e => {
-                        const val = e.target.value;
-                        setPayMethod(val);
-                        if (val === '4') {
-                          setPayAmount('0');
-                          setPayReference('Waived / Free Service');
-                          setIsWaived(true);
-                        } else {
-                          setIsWaived(false);
-                          if (payAmount === '0' || payAmount === '') {
-                            setPayAmount(String(totalPrice));
-                          }
-                        }
-                      }}
-                      style={{
-                        width: '100%',
-                        boxSizing: 'border-box',
-                        padding: '9px 12px',
-                        borderRadius: '6px',
-                        border: '1px solid #cbd5e1',
-                        fontSize: '0.85rem',
-                        background: '#fff'
-                      }}
-                    >
-                      <option value="1">Cash (Counter)</option>
-                      <option value="2">Telebirr / CBE Mobile</option>
-                      <option value="3">Insurance Claim / POS</option>
-                      <option value="4">Waived / Free Service</option>
-                      <option value="5">Chapa Online Payment</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: '4px' }}>
-                      Amount (Br)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      placeholder={String(totalPrice || 1800)}
-                      value={payAmount !== '' ? payAmount : (totalPrice > 0 ? String(totalPrice) : '')}
-                      onChange={e => setPayAmount(e.target.value)}
-                      disabled={payMethod === '4'}
-                      style={{
-                        width: '100%',
-                        boxSizing: 'border-box',
-                        padding: '9px 12px',
-                        borderRadius: '6px',
-                        border: '1px solid #cbd5e1',
-                        fontSize: '0.85rem',
-                        opacity: payMethod === '4' ? 0.6 : 1
-                      }}
-                    />
-                  </div>
+                <div style={{ fontSize: '0.8rem', color: '#475569', background: '#f8fafc', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                  Click <strong>Order</strong> to send this facial service (<strong>Br {totalPrice.toFixed(2)}</strong>) to <strong>Billing &amp; Invoices</strong> for main cashier payment, or click <strong>Waive / Free Service</strong> to waive it directly here.
                 </div>
 
-                <div>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', display: 'block', marginBottom: '4px' }}>
-                    Transaction Reference / Slip No
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. TX-98421 or Cash"
-                    value={payReference}
-                    onChange={e => setPayReference(e.target.value)}
+                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '10px' }}>
+                  {/* Order Button -> sends to Billing & Invoices */}
+                  <button
+                    type="button"
+                    onClick={() => handleProcessPayment(false)}
+                    disabled={isProcessingPayment}
+                    className="btn-primary"
                     style={{
-                      width: '100%',
-                      boxSizing: 'border-box',
-                      padding: '9px 12px',
-                      borderRadius: '6px',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.85rem'
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      justifyContent: 'center',
+                      padding: '11px 18px',
+                      borderRadius: '10px',
+                      fontSize: '0.88rem',
+                      fontWeight: 700,
+                      cursor: isProcessingPayment ? 'not-allowed' : 'pointer',
+                      width: '100%'
                     }}
-                  />
+                  >
+                    {isProcessingPayment ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />} Order (Send to Billing)
+                  </button>
+
+                  {/* Direct Waive Button */}
+                  <button
+                    type="button"
+                    onClick={() => handleProcessPayment(true)}
+                    disabled={isProcessingPayment}
+                    className="btn-secondary"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      justifyContent: 'center',
+                      padding: '11px 18px',
+                      borderRadius: '10px',
+                      fontSize: '0.85rem',
+                      fontWeight: 700,
+                      background: '#fffbeb',
+                      border: '1.5px solid #f59e0b',
+                      color: '#b45309',
+                      cursor: isProcessingPayment ? 'not-allowed' : 'pointer',
+                      width: '100%'
+                    }}
+                  >
+                    ☑ Waive / Free Service
+                  </button>
                 </div>
-
-                {/* Waive / Free Service Button */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPayAmount('0');
-                    setPayMethod('4');
-                    setPayReference('Waived / Free Service');
-                    setIsWaived(true);
-                  }}
-                  className="btn-secondary"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    justifyContent: 'center',
-                    padding: '8px 14px',
-                    borderRadius: '10px',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    background: 'transparent',
-                    border: '1.5px dotted #f59e0b',
-                    color: '#d97706',
-                    cursor: 'pointer',
-                    width: '100%'
-                  }}
-                >
-                  ☑ Waive / Mark as Free Service
-                </button>
-
-                {/* Accept Payment Button */}
-                <button
-                  type="button"
-                  onClick={handleProcessPayment}
-                  disabled={isProcessingPayment}
-                  className="btn-primary"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    justifyContent: 'center',
-                    padding: '11px 18px',
-                    borderRadius: '10px',
-                    fontSize: '0.88rem',
-                    fontWeight: 700,
-                    cursor: isProcessingPayment ? 'not-allowed' : 'pointer',
-                    width: '100%'
-                  }}
-                >
-                  {isProcessingPayment ? <Loader2 size={16} className="animate-spin" /> : <DollarSign size={16} />} {payMethod === '4' ? 'Confirm Waiver' : 'Accept Payment'}
-                </button>
 
                 {/* Fiscal Device Sign & Print Official Receipt Buttons */}
                 <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '10px' }}>

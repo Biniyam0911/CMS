@@ -63,10 +63,28 @@ export default function CosmeticsPage({ userRoles = [] }: { userRoles?: string[]
     return [];
   }, [userRoles]);
 
-  const canViewLedger = hasModuleAccess(effectiveRoles, 'COSMETICS_LEDGER');
-  const canManageItems = hasModuleAccess(effectiveRoles, 'COSMETICS_ITEM_MANAGE');
-  const canEditStock = hasModuleAccess(effectiveRoles, 'COSMETICS_STOCK_EDIT');
+  const [permVersion, setPermVersion] = useState(0);
+  useEffect(() => {
+    const onPermsChanged = () => setPermVersion(v => v + 1);
+    window.addEventListener('role_permissions_changed', onPermsChanged);
+    return () => window.removeEventListener('role_permissions_changed', onPermsChanged);
+  }, []);
+
+  const canViewStockTab = useMemo(() => hasModuleAccess(effectiveRoles, 'COSMETICS_STOCK_TAB'), [effectiveRoles, permVersion]);
+  const canViewItemsTab = useMemo(() => hasModuleAccess(effectiveRoles, 'COSMETICS_ITEMS_TAB'), [effectiveRoles, permVersion]);
+  const canViewLedger = useMemo(() => hasModuleAccess(effectiveRoles, 'COSMETICS_LEDGER'), [effectiveRoles, permVersion]);
+  const canAddItem = useMemo(() => hasModuleAccess(effectiveRoles, 'COSMETICS_ADD_ITEM'), [effectiveRoles, permVersion]);
+  const canManageItems = useMemo(() => hasModuleAccess(effectiveRoles, 'COSMETICS_ITEM_MANAGE'), [effectiveRoles, permVersion]);
+  const canDeleteItem = useMemo(() => hasModuleAccess(effectiveRoles, 'COSMETICS_DELETE_ITEM'), [effectiveRoles, permVersion]);
+  const canRestock = useMemo(() => hasModuleAccess(effectiveRoles, 'COSMETICS_RESTOCK'), [effectiveRoles, permVersion]);
+  const canEditStock = useMemo(() => hasModuleAccess(effectiveRoles, 'COSMETICS_STOCK_EDIT'), [effectiveRoles, permVersion]);
+
   const [activeTab, setActiveTab] = useState<'sales' | 'stock' | 'register' | 'ledger'>('sales');
+  useEffect(() => {
+    if (activeTab === 'stock' && !canViewStockTab) setActiveTab('sales');
+    else if (activeTab === 'register' && !canViewItemsTab) setActiveTab('sales');
+    else if (activeTab === 'ledger' && !canViewLedger) setActiveTab('sales');
+  }, [activeTab, canViewStockTab, canViewItemsTab, canViewLedger]);
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
 
   useEffect(() => {
@@ -1084,69 +1102,59 @@ export default function CosmeticsPage({ userRoles = [] }: { userRoles?: string[]
               }}
             >
               <span>Cosmetics Sales</span>
-              <span
-                onClick={(e) => { e.stopPropagation(); setActiveTab('stock'); }}
-                title="Switch to Stock"
-                style={{ fontSize: '0.75rem', color: '#9ca3af', cursor: 'pointer', padding: '1px 3px' }}
-              >
-                ×
-              </span>
             </button>
 
-            {/* Tab 2: Stock */}
-            <button
-              role="tab"
-              aria-selected={activeTab === 'stock'}
-              onClick={() => setActiveTab('stock')}
-              className={activeTab === 'stock' ? 'btn-primary' : 'btn-secondary'}
-              style={{
-                borderRadius: '10px',
-                background: 'transparent',
-                border: activeTab === 'stock' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
-                boxShadow: activeTab === 'stock' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
-                color: activeTab === 'stock' ? '#0284c7' : 'var(--text-secondary, #4b5563)',
-                padding: '7px 16px',
-                fontSize: '0.85rem',
-                fontWeight: activeTab === 'stock' ? 700 : 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              <span>Stock</span>
-              <span
-                onClick={(e) => { e.stopPropagation(); setActiveTab('register'); }}
-                title="Switch to Item Registration"
-                style={{ fontSize: '0.75rem', color: '#9ca3af', cursor: 'pointer', padding: '1px 3px' }}
+            {/* Tab 2: Stock (RBAC controlled) */}
+            {canViewStockTab && (
+              <button
+                role="tab"
+                aria-selected={activeTab === 'stock'}
+                onClick={() => setActiveTab('stock')}
+                className={activeTab === 'stock' ? 'btn-primary' : 'btn-secondary'}
+                style={{
+                  borderRadius: '10px',
+                  background: 'transparent',
+                  border: activeTab === 'stock' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+                  boxShadow: activeTab === 'stock' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+                  color: activeTab === 'stock' ? '#0284c7' : 'var(--text-secondary, #4b5563)',
+                  padding: '7px 16px',
+                  fontSize: '0.85rem',
+                  fontWeight: activeTab === 'stock' ? 700 : 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px'
+                }}
               >
-                ×
-              </span>
-            </button>
+                <span>Stock</span>
+              </button>
+            )}
 
-            {/* Tab 3: Items (Register / Restock) */}
-            <button
-              role="tab"
-              aria-selected={activeTab === 'register'}
-              onClick={() => setActiveTab('register')}
-              className={activeTab === 'register' ? 'btn-primary' : 'btn-secondary'}
-              style={{
-                borderRadius: '10px',
-                background: 'transparent',
-                border: activeTab === 'register' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
-                boxShadow: activeTab === 'register' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
-                color: activeTab === 'register' ? '#0284c7' : 'var(--text-secondary, #4b5563)',
-                padding: '7px 16px',
-                fontSize: '0.85rem',
-                fontWeight: activeTab === 'register' ? 700 : 600,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              <span>Items</span>
-            </button>
+            {/* Tab 3: Items (RBAC controlled) */}
+            {canViewItemsTab && (
+              <button
+                role="tab"
+                aria-selected={activeTab === 'register'}
+                onClick={() => setActiveTab('register')}
+                className={activeTab === 'register' ? 'btn-primary' : 'btn-secondary'}
+                style={{
+                  borderRadius: '10px',
+                  background: 'transparent',
+                  border: activeTab === 'register' ? '1.5px dotted #38bdf8' : '1.5px dotted #7dd3fc',
+                  boxShadow: activeTab === 'register' ? '0 0 0 1px rgba(186, 230, 253, 0.7)' : '0 0 0 1px rgba(224, 242, 254, 0.8)',
+                  color: activeTab === 'register' ? '#0284c7' : 'var(--text-secondary, #4b5563)',
+                  padding: '7px 16px',
+                  fontSize: '0.85rem',
+                  fontWeight: activeTab === 'register' ? 700 : 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px'
+                }}
+              >
+                <span>Items</span>
+              </button>
+            )}
 
             {/* Tab 4: Stock Ledger (Admin / RBAC controlled) */}
             {canViewLedger && (
@@ -1201,7 +1209,7 @@ export default function CosmeticsPage({ userRoles = [] }: { userRoles?: string[]
         {/* ========================================================================= */}
         {/* TAB 1: STOCK VIEW (Image 3)                                              */}
         {/* ========================================================================= */}
-        {activeTab === 'stock' && (
+        {canViewStockTab && activeTab === 'stock' && (
           <div style={{ padding: '16px' }}>
             
             {/* Top Table Control Bar matching screenshot */}
@@ -1282,28 +1290,30 @@ export default function CosmeticsPage({ userRoles = [] }: { userRoles?: string[]
                   </>
                 )}
 
-                <button
-                  onClick={() => {
-                    if (stockItems.length === 0) {
-                      setErrorToast('Please register an item in the Items tab first.');
-                      setActiveTab('register');
-                      return;
-                    }
-                    openRestockModal(stockItems[0]);
-                  }}
-                  className="btn-primary"
-                  style={{
-                    padding: '6px 12px',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}
-                >
-                  <Plus size={14} /> Add Stock
-                </button>
+                {canRestock && (
+                  <button
+                    onClick={() => {
+                      if (stockItems.length === 0) {
+                        setErrorToast('Please register an item in the Items tab first.');
+                        if (canViewItemsTab) setActiveTab('register');
+                        return;
+                      }
+                      openRestockModal(stockItems[0]);
+                    }}
+                    className="btn-primary"
+                    style={{
+                      padding: '6px 12px',
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px'
+                    }}
+                  >
+                    <Plus size={14} /> Add Stock
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1318,7 +1328,9 @@ export default function CosmeticsPage({ userRoles = [] }: { userRoles?: string[]
                     <th style={{ padding: '10px 14px', textAlign: 'right' }}>Unit Price</th>
                     <th style={{ padding: '10px 14px', textAlign: 'right' }}>Quantity</th>
                     <th style={{ padding: '10px 14px', textAlign: 'center' }}>Registration Date</th>
-                    <th style={{ padding: '10px 14px', textAlign: 'center', width: '90px' }}>Actions</th>
+                    {(canRestock || canEditStock || canDeleteItem) && (
+                      <th style={{ padding: '10px 14px', textAlign: 'center', width: '90px' }}>Actions</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -1373,66 +1385,72 @@ export default function CosmeticsPage({ userRoles = [] }: { userRoles?: string[]
                         <td style={{ padding: '9px 14px', textAlign: 'center', color: '#64748b', fontSize: '0.82rem' }}>
                           {item.registrationDate ? String(item.registrationDate).split('T')[0] : '-'}
                         </td>
-                        <td style={{ padding: '9px 14px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); openRestockModal(item); }}
-                              title="Restock Item (GRV / Opening)"
-                              style={{
-                                background: '#eff6ff',
-                                border: '1px solid #bfdbfe',
-                                borderRadius: '4px',
-                                padding: '5px',
-                                cursor: 'pointer',
-                                color: '#0284c7',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center'
-                              }}
-                            >
-                              <Plus size={14} />
-                            </button>
-                            {canEditStock && (
-                              <button
-                                type="button"
-                                onClick={(e) => { e.stopPropagation(); openStockEditModal(item); }}
-                                title="Edit Stock"
-                                style={{
-                                  background: '#f0fdf4',
-                                  border: '1px solid #bbf7d0',
-                                  borderRadius: '4px',
-                                  padding: '5px',
-                                  cursor: 'pointer',
-                                  color: '#16a34a',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center'
-                                }}
-                              >
-                                <Pencil size={14} />
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={(e) => { e.stopPropagation(); handleDeleteStockItem(item); }}
-                              title="Delete Item"
-                              style={{
-                                background: '#fef2f2',
-                                border: '1px solid #fecaca',
-                                borderRadius: '4px',
-                                padding: '5px',
-                                cursor: 'pointer',
-                                color: '#dc2626',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center'
-                              }}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </td>
+                        {(canRestock || canEditStock || canDeleteItem) && (
+                          <td style={{ padding: '9px 14px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                              {canRestock && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); openRestockModal(item); }}
+                                  title="Restock Item (GRV / Opening)"
+                                  style={{
+                                    background: '#eff6ff',
+                                    border: '1px solid #bfdbfe',
+                                    borderRadius: '4px',
+                                    padding: '5px',
+                                    cursor: 'pointer',
+                                    color: '#0284c7',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center'
+                                  }}
+                                >
+                                  <Plus size={14} />
+                                </button>
+                              )}
+                              {canEditStock && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); openStockEditModal(item); }}
+                                  title="Edit Stock"
+                                  style={{
+                                    background: '#f0fdf4',
+                                    border: '1px solid #bbf7d0',
+                                    borderRadius: '4px',
+                                    padding: '5px',
+                                    cursor: 'pointer',
+                                    color: '#16a34a',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center'
+                                  }}
+                                >
+                                  <Pencil size={14} />
+                                </button>
+                              )}
+                              {canDeleteItem && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); handleDeleteStockItem(item); }}
+                                  title="Delete Item"
+                                  style={{
+                                    background: '#fef2f2',
+                                    border: '1px solid #fecaca',
+                                    borderRadius: '4px',
+                                    padding: '5px',
+                                    cursor: 'pointer',
+                                    color: '#dc2626',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center'
+                                  }}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     ))
                   )}
@@ -1473,7 +1491,7 @@ export default function CosmeticsPage({ userRoles = [] }: { userRoles?: string[]
         {/* ========================================================================= */}
         {/* TAB 2: ITEMS LIST + ADD/EDIT DIALOGUE                                    */}
         {/* ========================================================================= */}
-        {activeTab === 'register' && (
+        {canViewItemsTab && activeTab === 'register' && (
           <div style={{ padding: '16px 20px' }}>
             <div style={{
               display: 'flex',
@@ -1507,14 +1525,16 @@ export default function CosmeticsPage({ userRoles = [] }: { userRoles?: string[]
                   />
                   <Search size={14} style={{ position: 'absolute', right: '9px', top: '9px', color: '#9ca3af' }} />
                 </div>
-                <button
-                  type="button"
-                  onClick={handleOpenAddItemModal}
-                  className="btn-primary"
-                  style={{ padding: '7px 14px', fontSize: '0.82rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}
-                >
-                  <Plus size={15} /> Add Item
-                </button>
+                {canAddItem && (
+                  <button
+                    type="button"
+                    onClick={handleOpenAddItemModal}
+                    className="btn-primary"
+                    style={{ padding: '7px 14px', fontSize: '0.82rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <Plus size={15} /> Add Item
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1525,7 +1545,9 @@ export default function CosmeticsPage({ userRoles = [] }: { userRoles?: string[]
                     <th style={{ padding: '10px 12px', textAlign: 'left' }}>Item Code</th>
                     <th style={{ padding: '10px 12px', textAlign: 'left' }}>Description</th>
                     <th style={{ padding: '10px 12px', textAlign: 'center' }}>Registered</th>
-                    <th style={{ padding: '10px 12px', textAlign: 'center', width: '110px' }}>Action</th>
+                    {(canManageItems || canDeleteItem) && (
+                      <th style={{ padding: '10px 12px', textAlign: 'center', width: '110px' }}>Action</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -1551,48 +1573,50 @@ export default function CosmeticsPage({ userRoles = [] }: { userRoles?: string[]
                           <td style={{ padding: '9px 12px', textAlign: 'center', color: '#64748b', fontSize: '0.8rem' }}>
                             {item.registrationDate ? String(item.registrationDate).split('T')[0] : '-'}
                           </td>
-                          <td style={{ padding: '9px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                            {canManageItems ? (
+                          {(canManageItems || canDeleteItem) && (
+                            <td style={{ padding: '9px 12px', textAlign: 'center', whiteSpace: 'nowrap' }}>
                               <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
-                                <button
-                                  type="button"
-                                  onClick={() => handleEditStockItem(item)}
-                                  title="Edit / Update Item"
-                                  style={{
-                                    background: '#f0fdf4',
-                                    border: '1px solid #bbf7d0',
-                                    borderRadius: '4px',
-                                    padding: '5px',
-                                    cursor: 'pointer',
-                                    color: '#16a34a',
-                                    display: 'inline-flex',
-                                    alignItems: 'center'
-                                  }}
-                                >
-                                  <Pencil size={14} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteStockItem(item)}
-                                  title="Delete (Hide from UI)"
-                                  style={{
-                                    background: '#fef2f2',
-                                    border: '1px solid #fecaca',
-                                    borderRadius: '4px',
-                                    padding: '5px',
-                                    cursor: 'pointer',
-                                    color: '#dc2626',
-                                    display: 'inline-flex',
-                                    alignItems: 'center'
-                                  }}
-                                >
-                                  <Trash2 size={14} />
-                                </button>
+                                {canManageItems && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleEditStockItem(item)}
+                                    title="Edit / Update Item"
+                                    style={{
+                                      background: '#f0fdf4',
+                                      border: '1px solid #bbf7d0',
+                                      borderRadius: '4px',
+                                      padding: '5px',
+                                      cursor: 'pointer',
+                                      color: '#16a34a',
+                                      display: 'inline-flex',
+                                      alignItems: 'center'
+                                    }}
+                                  >
+                                    <Pencil size={14} />
+                                  </button>
+                                )}
+                                {canDeleteItem && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteStockItem(item)}
+                                    title="Delete (Hide from UI)"
+                                    style={{
+                                      background: '#fef2f2',
+                                      border: '1px solid #fecaca',
+                                      borderRadius: '4px',
+                                      padding: '5px',
+                                      cursor: 'pointer',
+                                      color: '#dc2626',
+                                      display: 'inline-flex',
+                                      alignItems: 'center'
+                                    }}
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                )}
                               </div>
-                            ) : (
-                              <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Admin Only</span>
-                            )}
-                          </td>
+                            </td>
+                          )}
                         </tr>
                       ))
                   )}

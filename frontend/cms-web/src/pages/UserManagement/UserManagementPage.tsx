@@ -9,8 +9,13 @@ import { api, logAudit } from '../../api/apiClient';
 import { MODULE_ITEMS, ModuleKey } from '../../components/Sidebar';
 
 const COSMETICS_GRANULAR_PERMISSIONS: typeof MODULE_ITEMS = [
+  { key: 'COSMETICS_STOCK_TAB', label: 'Cosmetics: View Stock Tab', category: 'Cosmetics Access Control', icon: Shield, color: '#0284c7' },
+  { key: 'COSMETICS_ITEMS_TAB', label: 'Cosmetics: View Items Tab', category: 'Cosmetics Access Control', icon: Shield, color: '#0284c7' },
   { key: 'COSMETICS_LEDGER', label: 'Cosmetics: View Stock Ledger Tab', category: 'Cosmetics Access Control', icon: Shield, color: '#0284c7' },
-  { key: 'COSMETICS_ITEM_MANAGE', label: 'Cosmetics: Edit & Delete Items', category: 'Cosmetics Access Control', icon: Shield, color: '#059669' },
+  { key: 'COSMETICS_ADD_ITEM', label: 'Cosmetics: Add Stock Item', category: 'Cosmetics Access Control', icon: Shield, color: '#059669' },
+  { key: 'COSMETICS_ITEM_MANAGE', label: 'Cosmetics: Edit Items', category: 'Cosmetics Access Control', icon: Shield, color: '#059669' },
+  { key: 'COSMETICS_DELETE_ITEM', label: 'Cosmetics: Delete Stock Item', category: 'Cosmetics Access Control', icon: Shield, color: '#dc2626' },
+  { key: 'COSMETICS_RESTOCK', label: 'Cosmetics: Restock Stock', category: 'Cosmetics Access Control', icon: Shield, color: '#0284c7' },
   { key: 'COSMETICS_STOCK_EDIT', label: 'Cosmetics: Edit & Reset Stock', category: 'Cosmetics Access Control', icon: Shield, color: '#d97706' },
 ];
 
