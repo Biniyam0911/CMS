@@ -115,9 +115,9 @@ public class BillingService
         }
 
         var sqlHeader = @"
-            INSERT INTO Invoices (TenantId, InvoiceNumber, PatientId, EncounterId, DoctorId, StatusId, IssueDate, SubTotal, TaxAmt, TotalAmount, PaidAmount, DiscountAmt, InsuranceClaim, InsuranceProviderId, InsuranceCoPayPercent, InsuranceClaimAmount, PatientPayAmount, PreAuthCode, ClaimStatusId, CreatedBy, CreatedAt)
+            INSERT INTO Invoices (TenantId, InvoiceNumber, PatientId, EncounterId, DoctorId, StatusId, IssueDate, SubTotal, TaxAmt, TotalAmount, PaidAmount, DiscountAmt, InsuranceClaim, InsuranceProviderId, InsuranceCoPayPercent, InsuranceClaimAmount, PatientPayAmount, PreAuthCode, ClaimStatusId, Notes, CreatedBy, CreatedAt)
             OUTPUT INSERTED.Id
-            VALUES (@TenantId, @InvoiceNumber, @PatientId, @EncounterId, @DoctorId, @InitialStatus, GETDATE(), @SubTotal, @TaxAmt, @TotalAmount, @PaidAmount, 0, @InsuranceClaim, @InsuranceProviderId, @InsuranceCoPayPercent, @InsuranceClaimAmount, @PatientPayAmount, @PreAuthCode, @ClaimStatusId, @CreatedBy, GETDATE());";
+            VALUES (@TenantId, @InvoiceNumber, @PatientId, @EncounterId, @DoctorId, @InitialStatus, GETDATE(), @SubTotal, @TaxAmt, @TotalAmount, @PaidAmount, 0, @InsuranceClaim, @InsuranceProviderId, @InsuranceCoPayPercent, @InsuranceClaimAmount, @PatientPayAmount, @PreAuthCode, @ClaimStatusId, @Notes, @CreatedBy, GETDATE());";
 
         int invoiceId = await conn.ExecuteScalarAsync<int>(sqlHeader, new {
             dto.TenantId,
@@ -137,6 +137,7 @@ public class BillingService
             PatientPayAmount = patientPay,
             dto.PreAuthCode,
             ClaimStatusId = (dto.InsuranceProviderId.HasValue && dto.InsuranceProviderId.Value > 0) ? 2 : 1, // 2=Submitted, 1=Draft/N/A
+            dto.Notes,
             CreatedBy = dto.CreatedBy > 0 ? dto.CreatedBy : 1
         });
 
@@ -359,7 +360,17 @@ public class BillingService
                        fr.FirstName + ' ' + ISNULL(fr.MiddleName + ' ', '') + fr.LastName AS FacialClientName
                 FROM dbo.FacialRegistrations fr WITH (NOLOCK)
                 WHERE fr.TenantId = i.TenantId
-                  AND i.Notes LIKE 'Facial ' + fr.RegistrationNumber + '%'
+                  AND (
+                      i.Notes LIKE 'Facial ' + fr.RegistrationNumber + '%'
+                      OR (
+                          i.Notes IS NULL
+                          AND EXISTS (
+                              SELECT 1 FROM dbo.InvoiceItems ii WITH (NOLOCK)
+                              WHERE ii.InvoiceId = i.Id AND ii.Description = 'Facial: ' + fr.ProcedureType
+                          )
+                          AND ABS(DATEDIFF(SECOND, fr.CreatedAt, i.CreatedAt)) <= 10
+                      )
+                  )
                 ORDER BY fr.Id DESC
             ) frClient
             LEFT JOIN InsuranceProviders ip WITH (NOLOCK) ON ip.Id = i.InsuranceProviderId
@@ -462,7 +473,17 @@ public class BillingService
                        fr.FirstName + ' ' + ISNULL(fr.MiddleName + ' ', '') + fr.LastName AS FacialClientName
                 FROM dbo.FacialRegistrations fr WITH (NOLOCK)
                 WHERE fr.TenantId = i.TenantId
-                  AND i.Notes LIKE 'Facial ' + fr.RegistrationNumber + '%'
+                  AND (
+                      i.Notes LIKE 'Facial ' + fr.RegistrationNumber + '%'
+                      OR (
+                          i.Notes IS NULL
+                          AND EXISTS (
+                              SELECT 1 FROM dbo.InvoiceItems ii WITH (NOLOCK)
+                              WHERE ii.InvoiceId = i.Id AND ii.Description = 'Facial: ' + fr.ProcedureType
+                          )
+                          AND ABS(DATEDIFF(SECOND, fr.CreatedAt, i.CreatedAt)) <= 10
+                      )
+                  )
                 ORDER BY fr.Id DESC
             ) frClient
             LEFT JOIN InsuranceProviders ip WITH (NOLOCK) ON ip.Id = i.InsuranceProviderId
@@ -562,7 +583,17 @@ public class BillingService
                        fr.FirstName + ' ' + ISNULL(fr.MiddleName + ' ', '') + fr.LastName AS FacialClientName
                 FROM dbo.FacialRegistrations fr WITH (NOLOCK)
                 WHERE fr.TenantId = i.TenantId
-                  AND i.Notes LIKE 'Facial ' + fr.RegistrationNumber + '%'
+                  AND (
+                      i.Notes LIKE 'Facial ' + fr.RegistrationNumber + '%'
+                      OR (
+                          i.Notes IS NULL
+                          AND EXISTS (
+                              SELECT 1 FROM dbo.InvoiceItems ii WITH (NOLOCK)
+                              WHERE ii.InvoiceId = i.Id AND ii.Description = 'Facial: ' + fr.ProcedureType
+                          )
+                          AND ABS(DATEDIFF(SECOND, fr.CreatedAt, i.CreatedAt)) <= 10
+                      )
+                  )
                 ORDER BY fr.Id DESC
             ) frClient
             LEFT JOIN InsuranceProviders ip ON ip.Id = i.InsuranceProviderId

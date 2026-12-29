@@ -531,7 +531,7 @@ export default function FacialPage() {
       try {
         const cleanMob = mobile.trim().replace(/\D/g, '').slice(-9);
         if (cleanMob.length >= 7) {
-          const pRes: any = await api.get<any[]>('/patients', { search: cleanMob, limit: 5 });
+          const pRes: any = await api.get<any[]>('/patients', { q: cleanMob, pageSize: 5 });
           const pList = Array.isArray(pRes) ? pRes : [];
           if (pList.length > 0) {
             matchedPatientId = Number(pList[0].id ?? pList[0].Id ?? 1) || 1;

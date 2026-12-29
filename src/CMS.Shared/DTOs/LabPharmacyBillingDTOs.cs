@@ -288,7 +288,8 @@ public record CreateInvoiceDto(
     int? InsuranceProviderId = null,
     decimal? InsuranceCoPayPercent = null,
     string? PreAuthCode = null,
-    int? DoctorId = null);
+    int? DoctorId = null,
+    string? Notes = null);
 
 public record ProcessPaymentDto(
     byte TenantId, int InvoiceId, int PatientId, decimal Amount, string PaymentMethod, int ReceivedBy, string? Reference = null);
