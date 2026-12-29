@@ -526,19 +526,49 @@ export default function FacialPage() {
       const regRes: any = await api.post('/facial/registrations', regPayload);
       const regNumber = regRes?.data?.registrationNumber || regRes?.registrationNumber || `FC-${Date.now().toString().slice(-4)}`;
 
-      // Try to match an existing patient by phone so Billing & Invoices shows the client
-      let matchedPatientId = 1;
-      try {
-        const cleanMob = mobile.trim().replace(/\D/g, '').slice(-9);
-        if (cleanMob.length >= 7) {
-          const pRes: any = await api.get<any[]>('/patients', { q: cleanMob, pageSize: 5 });
+      // Match existing patient by Phone + FirstName + MiddleName; otherwise register in Patients table
+      let matchedPatientId = 0;
+      const cleanMob = mobile.trim().replace(/\D/g, '').slice(-9);
+      const normFirst = firstName.trim().toLowerCase();
+      const normMid = middleName.trim().toLowerCase();
+
+      if (cleanMob.length >= 7) {
+        try {
+          const pRes: any = await api.get<any[]>('/patients', { q: cleanMob, pageSize: 20 });
           const pList = Array.isArray(pRes) ? pRes : [];
-          if (pList.length > 0) {
-            matchedPatientId = Number(pList[0].id ?? pList[0].Id ?? 1) || 1;
+          const exactMatch = pList.find((p: any) => {
+            const pPhone = String(p.primaryPhone ?? p.PrimaryPhone ?? '').replace(/\D/g, '').slice(-9);
+            const pFirst = String(p.firstName ?? p.FirstName ?? '').trim().toLowerCase();
+            const pMid = String(p.middleName ?? p.MiddleName ?? '').trim().toLowerCase();
+            return pPhone === cleanMob && pFirst === normFirst && pMid === normMid;
+          });
+          if (exactMatch) {
+            matchedPatientId = Number(exactMatch.id ?? exactMatch.Id ?? 0) || 0;
           }
+        } catch {
+          // proceed to register
         }
-      } catch {
-        // fallback to 1
+      }
+
+      if (!matchedPatientId) {
+        const ageNum = parseInt(age, 10);
+        const dobStr = !isNaN(ageNum) && ageNum > 0 && ageNum < 120
+          ? `${new Date().getFullYear() - ageNum}-01-01`
+          : '1995-01-01';
+        const createPatRes: any = await api.post('/patients', {
+          tenantId: 1,
+          mrn: 'AP-',
+          firstName: firstName.trim(),
+          middleName: middleName.trim() || null,
+          lastName: lastName.trim(),
+          dateOfBirth: dobStr,
+          gender: gender === 'Male' ? 1 : 2,
+          primaryPhone: mobile.trim()
+        });
+        const newPatId = Number(createPatRes?.patientId ?? createPatRes?.PatientId ?? createPatRes?.id ?? createPatRes?.Id ?? 0);
+        if (newPatId > 0) {
+          matchedPatientId = newPatId;
+        }
       }
 
       // 2. Create Billing Invoice (Pending for Cashier if Ordered; Waived if Waived directly)

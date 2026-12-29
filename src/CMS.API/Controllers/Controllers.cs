@@ -444,8 +444,9 @@ public class PatientsController : ControllerBase
         }
         catch { }
 
-        // Automated Welcome SMS on Patient Registration
-        if (!string.IsNullOrWhiteSpace(dto.PrimaryPhone) &&
+        // Automated Welcome SMS on Patient Registration (skip for AP- facial auto-registrations since FacialController handles FacialRegistration SMS)
+        if (!finalMrn.StartsWith("AP-", StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(dto.PrimaryPhone) &&
             await _smsService.IsAutomationTriggerEnabledAsync(tenantId, "PatientRegistration"))
         {
             try
