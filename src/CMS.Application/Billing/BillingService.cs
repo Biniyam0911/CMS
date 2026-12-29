@@ -306,7 +306,8 @@ public class BillingService
 
         var dataSql = @"
             SELECT i.Id, i.TenantId, i.InvoiceNumber AS InvoiceNo,
-                   i.PatientId, p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName AS PatientName,
+                   i.PatientId,
+                   COALESCE(NULLIF(LTRIM(RTRIM(frClient.FacialClientName)), ''), p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName) AS PatientName,
                    i.EncounterId, i.DoctorId,
                    ISNULL(sDoc.FirstName + ' ' + sDoc.LastName, 'Attending Physician') AS DoctorName,
                    i.IssueDate, i.DueDate, i.SubTotal,
@@ -353,6 +354,14 @@ public class BillingService
                    i.Notes
             FROM Invoices i WITH (NOLOCK)
             JOIN Patients p WITH (NOLOCK) ON p.Id = i.PatientId
+            OUTER APPLY (
+                SELECT TOP 1
+                       fr.FirstName + ' ' + ISNULL(fr.MiddleName + ' ', '') + fr.LastName AS FacialClientName
+                FROM dbo.FacialRegistrations fr WITH (NOLOCK)
+                WHERE fr.TenantId = i.TenantId
+                  AND i.Notes LIKE 'Facial ' + fr.RegistrationNumber + '%'
+                ORDER BY fr.Id DESC
+            ) frClient
             LEFT JOIN InsuranceProviders ip WITH (NOLOCK) ON ip.Id = i.InsuranceProviderId
             LEFT JOIN Encounters e WITH (NOLOCK) ON e.Id = i.EncounterId
             LEFT JOIN Doctors d WITH (NOLOCK) ON d.Id = COALESCE(i.DoctorId, e.DoctorId)
@@ -400,7 +409,8 @@ public class BillingService
         using var conn = _dbFactory.CreateConnection();
         var sql = @"
             SELECT TOP (@Limit) i.Id, i.TenantId, i.InvoiceNumber AS InvoiceNo,
-                   i.PatientId, p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName AS PatientName,
+                   i.PatientId,
+                   COALESCE(NULLIF(LTRIM(RTRIM(frClient.FacialClientName)), ''), p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName) AS PatientName,
                    i.EncounterId, i.DoctorId,
                    ISNULL(sDoc.FirstName + ' ' + sDoc.LastName, 'Attending Physician') AS DoctorName,
                    i.IssueDate, i.DueDate, i.SubTotal,
@@ -447,6 +457,14 @@ public class BillingService
                    i.Notes
             FROM Invoices i WITH (NOLOCK)
             JOIN Patients p WITH (NOLOCK) ON p.Id = i.PatientId
+            OUTER APPLY (
+                SELECT TOP 1
+                       fr.FirstName + ' ' + ISNULL(fr.MiddleName + ' ', '') + fr.LastName AS FacialClientName
+                FROM dbo.FacialRegistrations fr WITH (NOLOCK)
+                WHERE fr.TenantId = i.TenantId
+                  AND i.Notes LIKE 'Facial ' + fr.RegistrationNumber + '%'
+                ORDER BY fr.Id DESC
+            ) frClient
             LEFT JOIN InsuranceProviders ip WITH (NOLOCK) ON ip.Id = i.InsuranceProviderId
             LEFT JOIN Encounters e WITH (NOLOCK) ON e.Id = i.EncounterId
             LEFT JOIN Doctors d WITH (NOLOCK) ON d.Id = COALESCE(i.DoctorId, e.DoctorId)
@@ -491,7 +509,8 @@ public class BillingService
         using var conn = _dbFactory.CreateConnection();
         var sql = @"
             SELECT i.Id, i.TenantId, i.InvoiceNumber AS InvoiceNo,
-                   i.PatientId, p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName AS PatientName,
+                   i.PatientId,
+                   COALESCE(NULLIF(LTRIM(RTRIM(frClient.FacialClientName)), ''), p.FirstName + ' ' + ISNULL(p.MiddleName + ' ', '') + p.LastName) AS PatientName,
                    i.EncounterId, i.DoctorId,
                    ISNULL(sDoc.FirstName + ' ' + sDoc.LastName, 'Attending Physician') AS DoctorName,
                    i.IssueDate, i.DueDate, i.SubTotal,
@@ -538,6 +557,14 @@ public class BillingService
                    i.Notes
             FROM Invoices i
             JOIN Patients p ON p.Id = i.PatientId
+            OUTER APPLY (
+                SELECT TOP 1
+                       fr.FirstName + ' ' + ISNULL(fr.MiddleName + ' ', '') + fr.LastName AS FacialClientName
+                FROM dbo.FacialRegistrations fr WITH (NOLOCK)
+                WHERE fr.TenantId = i.TenantId
+                  AND i.Notes LIKE 'Facial ' + fr.RegistrationNumber + '%'
+                ORDER BY fr.Id DESC
+            ) frClient
             LEFT JOIN InsuranceProviders ip ON ip.Id = i.InsuranceProviderId
             LEFT JOIN Encounters e WITH (NOLOCK) ON e.Id = i.EncounterId
             LEFT JOIN Doctors d WITH (NOLOCK) ON d.Id = COALESCE(i.DoctorId, e.DoctorId)
