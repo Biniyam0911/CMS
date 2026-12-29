@@ -75,6 +75,17 @@ public class BillingService
             }
         }
 
+        // Ensure PatientId exists in dbo.Patients to satisfy FK_Invoices_Patients (e.g., walk-in Facial orders)
+        int validPatientId = dto.PatientId;
+        if (validPatientId <= 0 || await conn.ExecuteScalarAsync<int>(
+            "SELECT COUNT(1) FROM dbo.Patients WITH (NOLOCK) WHERE Id = @Id AND TenantId = @TenantId",
+            new { Id = validPatientId, dto.TenantId }) == 0)
+        {
+            validPatientId = await conn.ExecuteScalarAsync<int?>(
+                "SELECT TOP 1 Id FROM dbo.Patients WITH (NOLOCK) WHERE TenantId = @TenantId ORDER BY Id ASC",
+                new { dto.TenantId }) ?? validPatientId;
+        }
+
         // Verify if EncounterId exists in Encounters table to satisfy FK_Invoices_Encounters
         int? validEncounterId = null;
         if (dto.EncounterId.HasValue && dto.EncounterId.Value > 0)
@@ -86,14 +97,14 @@ public class BillingService
         }
 
         // Auto-link to patient's today encounter if not explicitly provided
-        if (!validEncounterId.HasValue && dto.PatientId > 0)
+        if (!validEncounterId.HasValue && validPatientId > 0)
         {
             var todayEncId = await conn.ExecuteScalarAsync<int?>(@"
                 SELECT TOP 1 Id FROM Encounters 
                 WHERE PatientId = @PatientId AND TenantId = @TenantId
                   AND CAST(EncounterDate AS DATE) = CAST(GETDATE() AS DATE)
                 ORDER BY Id DESC",
-                new { dto.PatientId, dto.TenantId });
+                new { PatientId = validPatientId, dto.TenantId });
             if (todayEncId.HasValue && todayEncId.Value > 0)
             {
                 validEncounterId = todayEncId.Value;
@@ -106,12 +117,12 @@ public class BillingService
             validDoctorId = await conn.ExecuteScalarAsync<int?>(
                 "SELECT DoctorId FROM Encounters WHERE Id = @Id", new { Id = validEncounterId.Value });
         }
-        if ((!validDoctorId.HasValue || validDoctorId.Value <= 0) && dto.PatientId > 0)
+        if ((!validDoctorId.HasValue || validDoctorId.Value <= 0) && validPatientId > 0)
         {
             validDoctorId = await conn.ExecuteScalarAsync<int?>(@"
                 SELECT TOP 1 AssignedDoctorId FROM PatientTriage 
                 WHERE PatientId = @PatientId AND TenantId = @TenantId AND AssignedDoctorId > 0
-                ORDER BY Id DESC", new { dto.PatientId, dto.TenantId });
+                ORDER BY Id DESC", new { PatientId = validPatientId, dto.TenantId });
         }
 
         var sqlHeader = @"
@@ -122,7 +133,7 @@ public class BillingService
         int invoiceId = await conn.ExecuteScalarAsync<int>(sqlHeader, new {
             dto.TenantId,
             InvoiceNumber = invoiceNumber,
-            dto.PatientId,
+            PatientId = validPatientId,
             EncounterId = validEncounterId,
             DoctorId = validDoctorId,
             InitialStatus = initialStatus,

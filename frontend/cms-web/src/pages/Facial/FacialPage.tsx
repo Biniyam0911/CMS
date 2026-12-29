@@ -550,25 +550,21 @@ export default function FacialPage() {
         discount: Math.max(0, parseFloat(discount) || 0)
       }];
 
-      let invId = Date.now();
+      let invId = 0;
       let invNo = `INV-FC-${Date.now().toString().slice(-4)}`;
-      try {
-        const invRes: any = await api.post('/billing/invoices', {
-          tenantId: 1,
-          patientId: matchedPatientId,
-          doctorId: selectedDoctorId || null,
-          encounterId: null,
-          createdBy: 1,
-          isFree,
-          notes: `Facial ${regNumber} - ${[firstName, middleName, lastName].filter(Boolean).join(' ')} (${mobile.trim()})`,
-          items: billableItems
-        });
-        const invData = invRes?.data || invRes?.Data || invRes;
-        if (invData?.id || invData?.Id) invId = Number(invData.id || invData.Id);
-        if (invData?.invoiceNo || invData?.InvoiceNo) invNo = invData.invoiceNo || invData.InvoiceNo;
-      } catch (iErr) {
-        console.warn('Billing invoice creation error:', iErr);
-      }
+      const invRes: any = await api.post('/billing/invoices', {
+        tenantId: 1,
+        patientId: matchedPatientId,
+        doctorId: selectedDoctorId || null,
+        encounterId: null,
+        createdBy: 1,
+        isFree,
+        notes: `Facial ${regNumber} - ${[firstName, middleName, lastName].filter(Boolean).join(' ')} (${mobile.trim()})`,
+        items: billableItems
+      });
+      const invData = invRes?.data || invRes?.Data || invRes;
+      if (invData?.id || invData?.Id) invId = Number(invData.id || invData.Id);
+      if (invData?.invoiceNo || invData?.InvoiceNo) invNo = invData.invoiceNo || invData.InvoiceNo;
 
       // 3. Only settle payment immediately if Waived directly (otherwise Billing & Invoices collects payment)
       if (isFree) {
